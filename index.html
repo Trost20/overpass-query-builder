@@ -333,11 +333,17 @@ $('country').innerHTML = '<option value="">Choose a country…</option>' + ISO.m
 
 /* ---------- map ---------- */
 const hasL = typeof L !== 'undefined' && L.Draw;
+const EUROPE = [[37, -10], [62, 32]];
+let mapShown = false;
+function frameMap() {
+  const l = drawn && drawn.getLayers()[0];
+  if (l) map.fitBounds(l.getBounds(), {padding:[30, 30]}); else map.fitBounds(EUROPE);
+}
 let map = null, drawn = null, placeLayer = null, pinLayer = null, handler = null;
 const SHAPE = {color:'#3e8ed0', weight:2, fillOpacity:.12};
 if (hasL) {
   const v = S.area.view;
-  map = L.map('map', {worldCopyJump:true}).setView(v ? [v.lat, v.lon] : [30, 10], v ? v.z : 2);
+  map = L.map('map', {worldCopyJump:true}).setView([52, 12], 4);
   const osmAttr = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
   const ref = {referrerPolicy:'strict-origin-when-cross-origin'};
   const bases = {
@@ -516,7 +522,7 @@ function renderArea() {
     if (A.mode === 'draw') { map.addLayer(drawn); map.removeLayer(placeLayer); }
     else { map.removeLayer(drawn); if (handler) handler.disable(); }
     if (A.mode === 'place') map.addLayer(placeLayer); else map.removeLayer(placeLayer);
-    setTimeout(() => map.invalidateSize(), 0);
+    setTimeout(() => { map.invalidateSize(); if (A.mode === 'draw' && !mapShown && map.getSize().x) { mapShown = true; frameMap(); } }, 0);
   }
 }
 $('modes').addEventListener('click', e => { const a = e.target.closest('[data-mode]'); if (!a) return; e.preventDefault(); S.area.mode = a.dataset.mode; renderArea(); gen(); });
@@ -804,7 +810,7 @@ $('share').addEventListener('click', () => {
 $('reset').addEventListener('click', () => {
   S = blank(); if (pinLayer) pinLayer.clearLayers(); if (drawn) drawn.clearLayers(); if (placeLayer) placeLayer.clearLayers(); if (handler) handler.disable();
   lastResults = []; $('results').hidden = true; $('jump').value = '';
-  if (hasL) map.setView([30, 10], 2);
+  if (hasL) map.fitBounds(EUROPE);
   history.replaceState(null, '', location.pathname + location.search);
   renderArea(); renderFeats(); renderOpts(); gen(); toast('Everything cleared.');
 });
