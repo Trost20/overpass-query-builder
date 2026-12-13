@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Overpass Query Builder</title>
+<meta name="description" content="Build Overpass API queries for OpenStreetMap with buttons: draw a search area on a map, add features and conditions, set distances, then open the query in overpass turbo.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css">
+<style>
+/* overpass turbo look: Bulma 1, Helvetica, Font Awesome 5, Leaflet; full-width panels, map only while drawing */
+html{font-size:14px;overflow-y:auto}
+:root{--cm-gutter:#f7f7f7;--cm-gutter-line:#ddd;--cm-comment:#a50;--cm-string:#a11;--cm-keyword:#708;--cm-var:#05a;--cm-number:#164;--cm-atom:#219;--far:#c0605a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--cm-gutter:var(--bulma-scheme-main);--cm-gutter-line:var(--bulma-border);--cm-comment:#616e88;--cm-string:#a3be8c;--cm-keyword:#81a1c1;--cm-var:#88c0d0;--cm-number:#b48ead;--cm-atom:#b48ead}}
+:root[data-theme=dark]{--cm-gutter:var(--bulma-scheme-main);--cm-gutter-line:var(--bulma-border);--cm-comment:#616e88;--cm-string:#a3be8c;--cm-keyword:#81a1c1;--cm-var:#88c0d0;--cm-number:#b48ead;--cm-atom:#b48ead}
+*{min-width:0}
+[hidden]{display:none!important}
+body{background-color:var(--bulma-scheme-main);font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+a{font-weight:bold}
+.topbar{position:sticky;top:0;z-index:1100;display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem;padding:.5rem max(.75rem,env(safe-area-inset-right,0px)) .5rem max(.75rem,env(safe-area-inset-left,0px));padding-top:calc(.5rem + env(safe-area-inset-top,0px));background:var(--bulma-scheme-main-bis);border-bottom:1px solid var(--bulma-border)}
+.topbar .buttons{margin:0;flex-wrap:nowrap}
+.topbar .buttons .button{margin-bottom:0}
+.brand{margin-left:auto;font-size:1.5rem;display:flex;align-items:center;gap:.5rem;color:var(--bulma-text-strong);white-space:nowrap;font-weight:normal}
+.brand .icon{opacity:.6}
+
+/* layout: full-width dashboard of panels */
+body{background-color:var(--bulma-scheme-main-bis)}
+.app{width:100%;max-width:1440px;margin:0 auto;padding:1rem max(1rem,env(safe-area-inset-right,0px)) 2rem max(1rem,env(safe-area-inset-left,0px));display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);overflow-x:clip}
+.pane{background:var(--bulma-scheme-main);border:1px solid var(--bulma-border);border-radius:var(--bulma-radius-large);padding:1.25rem}
+.credits{font-size:.86rem;color:var(--bulma-text-weak);padding:0 .25rem}
+.step{display:flex;align-items:center;gap:.6rem;margin-bottom:.9rem}
+.step .title{margin:0}
+.stepn{flex:none;width:1.75rem;height:1.75rem;border-radius:50%;display:grid;place-items:center;font-weight:bold;font-size:.93rem;background:var(--bulma-text-strong);color:var(--bulma-scheme-main)}
+.step .tag{margin-left:auto}
+.help-line{color:var(--bulma-text-weak);font-size:.93rem;margin-top:.4rem}
+.tabs{margin-bottom:.9rem!important;overflow-x:auto;max-width:100%}
+.tabs a{font-weight:normal}
+@media (min-width:1024px){
+  .app{grid-template-columns:minmax(0,5fr) minmax(0,7fr);grid-template-areas:"area area" "presets feats" "opts plan" "credits credits";align-items:stretch}
+  #s-area{grid-area:area}#s-feat{grid-area:presets;align-self:stretch}#s-list{grid-area:feats}#s-opt{grid-area:opts}#plan{grid-area:plan}.credits{grid-area:credits}
+}
+
+/* map */
+#mappane{position:relative;height:clamp(340px,58vh,560px);margin-top:.9rem;border:1px solid var(--bulma-border);border-radius:var(--bulma-radius);overflow:hidden}
+#map{position:absolute;inset:0;background:var(--bulma-scheme-main-ter);z-index:0}
+#map.drawing{cursor:crosshair}
+.mapbar{position:absolute;top:10px;left:54px;right:10px;z-index:800;display:flex;flex-wrap:wrap;gap:.4rem;align-items:flex-start;pointer-events:none}
+.mapbar>*{pointer-events:auto}
+.mapbar .buttons{margin:0;flex-wrap:nowrap}
+.mapbar .buttons .button{margin-bottom:0}
+.mapbar .button,.mapbar .input{box-shadow:0 1px 5px rgba(0,0,0,.25)}
+.mapbar form{margin:0 0 0 auto;flex:0 1 19rem}
+.button.is-active-tool{background:var(--bulma-link);color:var(--bulma-link-invert);border-color:transparent}
+.maperr{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:1rem;color:var(--bulma-text-weak)}
+.pinpop{font:13px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif}.pinpop b{font-family:monospace;font-size:13px}.pinpop .buttons{margin-top:.5rem}
+.shapeinfo{margin-top:.6rem;font-size:.93rem}
+.shapeinfo:empty{display:none}
+.results{margin-top:.5rem;border:1px solid var(--bulma-border);border-radius:var(--bulma-radius);overflow:hidden}
+.results button{display:block;width:100%;text-align:left;background:var(--bulma-scheme-main);color:var(--bulma-text);border:0;border-bottom:1px solid var(--bulma-border);padding:.55rem .75rem;cursor:pointer;font:inherit}
+.results button:last-child{border-bottom:0}
+.results button:hover:not(:disabled){background:var(--bulma-background-hover)}
+.results button:disabled{opacity:.55;cursor:default}
+.results small{display:block;color:var(--bulma-text-weak)}
+.selected{margin-top:.6rem}
+
+/* features */
+#s-feat{container-type:inline-size}
+.picker{display:grid;gap:.75rem;margin:.9rem 0 1rem}
+.cats{display:flex;flex-wrap:wrap;gap:.35rem}
+.cat{font:inherit;font-size:.93rem;display:flex;align-items:center;gap:.4rem;border:1px solid var(--bulma-border);background:var(--bulma-scheme-main);color:var(--bulma-text);border-radius:9999px;padding:.3rem .75rem;cursor:pointer}
+.cat:hover{background:var(--bulma-background-hover)}
+.cat .cn{color:var(--bulma-text-weak);font-size:.86em}
+.cat.is-active{background:var(--bulma-link);border-color:var(--bulma-link);color:var(--bulma-link-invert)}
+.cat.is-active .cn{color:inherit;opacity:.8}
+.pbox{background:var(--bulma-scheme-main-bis);border:1px solid var(--bulma-border);border-radius:var(--bulma-radius);padding:.75rem .75rem .25rem}
+.ptitle{font-weight:600;color:var(--bulma-text-strong);margin-bottom:.6rem;font-size:.93rem}
+#presets .button{background:var(--bulma-scheme-main)}
+@container (min-width:500px){
+  .picker{grid-template-columns:11.5rem minmax(0,1fr);align-items:start}
+  .cats{flex-direction:column;flex-wrap:nowrap;gap:2px}
+  .cat{border:0;border-radius:var(--bulma-radius);justify-content:space-between;padding:.45rem .7rem;background:transparent;text-align:left}
+  .cat.is-active{background:var(--bulma-link);color:var(--bulma-link-invert)}
+}
+#presets{margin-top:.75rem}
+#presets .button{font-weight:normal}
+.feats{container-type:inline-size;display:grid;gap:.75rem;margin-top:1rem}
+.feat{border:1px solid var(--bulma-border);border-left:5px solid var(--c);border-radius:var(--bulma-radius);padding:.85rem;background:var(--bulma-scheme-main-bis)}
+.fhead{display:flex;gap:.5rem;align-items:center}
+.num{flex:none;width:2rem;height:2rem;border-radius:50%;background:var(--c);color:#26323a;display:grid;place-items:center;font-weight:bold}
+.fhead .control{flex:1}
+.fhead .buttons{margin:0;flex:none;flex-wrap:nowrap}
+.fhead .buttons .button{margin-bottom:0}
+.role{font-size:.86rem;color:var(--bulma-text-weak);margin:.4rem 0 .2rem}
+.frow{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
+.frow>.field{flex:1 1 11rem;margin:0}
+.frow>.field.dist{flex:0 1 9rem}
+.dist .field.has-addons{width:100%;margin:0}
+.dist .field.has-addons .control.is-expanded{flex:1 1 0}
+.dist .input{width:100%}
+.field .label{font-size:.86rem;font-weight:600;margin-bottom:.25rem!important}
+.match{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-top:.6rem;font-size:.93rem}
+.match .buttons{margin:0}.match .buttons .button{margin-bottom:0}
+.cond{display:grid;gap:.4rem;margin-top:.45rem;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 2.5em;grid-template-areas:"k o o" "v v d"}
+.cond .k{grid-area:k}.cond .o{grid-area:o}.cond .v{grid-area:v}.cond .x{grid-area:d}
+@container (min-width:520px){.cond{grid-template-columns:minmax(0,1fr) 10.5rem minmax(0,1fr) 2.5em;grid-template-areas:"k o v d"}}
+
+/* options */
+.opts{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));margin-top:.75rem}
+.opts .field{margin:0}
+.range{display:flex;gap:.75rem;align-items:center}
+.range input[type=range]{flex:1;accent-color:var(--bulma-link)}
+.range .field{margin:0;flex:0 0 7.5rem}
+.range .field .control.is-expanded{flex:1 1 0}
+.checks{display:grid;gap:.35rem;margin-top:.75rem}
+
+/* search plan */
+#plan{display:grid;gap:1rem 1.5rem;grid-template-columns:minmax(0,1fr)}
+.planhead{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-bottom:.5rem}
+.planhead .title{margin:0}
+#sum{font-size:1.07rem;line-height:1.5;color:var(--bulma-text)}
+#sum b{color:var(--bulma-text-strong)}
+#warn{margin:.75rem 0 0;padding:.6rem .9rem}
+.planbtns{margin-top:.9rem!important}
+.fig{position:relative;min-height:230px;border:1px solid var(--bulma-border);border-radius:var(--bulma-radius);background:var(--bulma-scheme-main-bis)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:12px "Helvetica Neue",Helvetica,Arial,sans-serif;fill:var(--bulma-text);paint-order:stroke;stroke:var(--bulma-scheme-main-bis);stroke-width:4px;stroke-linejoin:round}
+.fig .nm{fill:var(--bulma-text-strong);font-weight:600}
+.fig .nb{fill:#26323a;stroke:none;font-weight:bold;font-size:13px}
+.fig .zone{fill:none;stroke:var(--bulma-link);stroke-dasharray:6 5;stroke-width:1.5}
+.fig .zl{fill:var(--bulma-link);font-weight:600}
+.fig .near{stroke:var(--bulma-text);stroke-width:2}
+.fig .far{stroke:var(--far);stroke-width:2;stroke-dasharray:5 5}
+.fig .farl{fill:var(--far);font-weight:600}
+.fig .ring{fill:none;stroke-width:2}
+.fig .empty{fill:var(--bulma-text-weak)}
+
+/* query dialog */
+.code{overflow:auto;font:13px/1.35 monospace;padding:12px 0 16px;max-height:60vh;background:var(--bulma-scheme-main);border:1px solid var(--bulma-border);border-radius:var(--bulma-radius)}
+.cl{display:flex;white-space:pre}
+.gn{flex:none;width:3.2em;padding-right:.7em;text-align:right;color:var(--bulma-text-weak);background:var(--cm-gutter);border-right:1px solid var(--cm-gutter-line);user-select:none;-webkit-user-select:none}
+.ct{padding-left:.8em;padding-right:1em;color:var(--bulma-text-strong)}
+.cm-comment{color:var(--cm-comment)}.cm-string{color:var(--cm-string)}.cm-keyword{color:var(--cm-keyword)}.cm-variable-2{color:var(--cm-var)}.cm-number{color:var(--cm-number)}.cm-atom{color:var(--cm-atom)}
+.modal{z-index:1300}
+.modal-card{width:min(860px,calc(100vw - 2rem))}
+.modal-card-foot{justify-content:flex-end;gap:.5rem;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:calc(1rem + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:1400;padding:.6rem 1rem;max-width:calc(100vw - 2rem)}
+
+@media (min-width:1280px){#plan{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (max-width:768px){
+  .input,.select select{font-size:16px}
+  .brand{font-size:1.15rem;margin-left:0}
+  .topbar .lbl{display:none}
+}
+@media (max-width:560px){.mapbar .tl{display:none}.mapbar form{flex:1 1 100%;margin-left:0}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="buttons has-addons">
+    <a class="button is-success" data-run href="#" target="_blank" rel="noopener" title="Open and run in overpass turbo">
+      <span class="icon"><i class="fas fa-play"></i></span><span>Run in turbo</span></a>
+    <button class="button" id="copy" title="Copy query"><span class="icon"><i class="fas fa-copy"></i></span><span class="lbl">Copy</span></button>
+    <button class="button" id="export" title="Show and export the query"><span class="icon"><i class="fas fa-external-link-alt"></i></span><span class="lbl">Export</span></button>
+    <button class="button" id="share" title="Copy a link to this search"><span class="icon"><i class="fas fa-share-alt"></i></span><span class="lbl">Share</span></button>
+  </div>
+  <div class="buttons has-addons">
+    <button class="button" id="reset" title="Clear everything"><span class="icon"><i class="fas fa-eraser"></i></span><span class="lbl">Reset</span></button>
+  </div>
+  <div class="brand"><span class="icon"><i class="fas fa-filter"></i></span>overpass query builder</div>
+</header>
+
+<main class="app">
+  <section id="s-area" class="pane" aria-labelledby="h-area">
+    <div class="step"><span class="stepn">1</span><h2 class="title is-5" id="h-area">Search area</h2></div>
+    <div class="tabs is-toggle is-small"><ul id="modes"></ul></div>
+    <div id="pz-draw"><p class="help-line">Pick Rectangle, Circle or Polygon on the map, then draw. Type a place or GPS coordinates in the map search to drop a red pin.</p></div>
+    <div id="pz-place">
+      <form class="field has-addons" id="placeform">
+        <div class="control is-expanded"><input class="input" id="place" type="search" placeholder="City, county, region, state…" aria-label="Place name" autocomplete="off"></div>
+        <div class="control"><button class="button is-link" type="submit"><span class="icon"><i class="fas fa-search"></i></span><span>Search</span></button></div>
+      </form>
+      <div class="results" id="results" hidden></div>
+      <div class="selected" id="selected"></div>
+    </div>
+    <div id="pz-country"><div class="select is-fullwidth"><select id="country" aria-label="Country"></select></div></div>
+    <div id="pz-world"><div class="notification is-warning is-light">No area limit. Only use this for rare features, or the query will time out.</div></div>
+    <p class="shapeinfo" id="shapeinfo"></p>
+    <div id="mappane">
+      <div id="map" aria-label="Search area map"></div>
+      <div class="mapbar">
+        <div class="buttons has-addons" id="drawtools">
+          <button class="button" data-tool="rect" title="Draw a rectangle"><span class="icon"><i class="far fa-square"></i></span><span class="tl">Rectangle</span></button>
+          <button class="button" data-tool="circle" title="Draw a circle"><span class="icon"><i class="far fa-circle"></i></span><span class="tl">Circle</span></button>
+          <button class="button" data-tool="poly" title="Draw a polygon"><span class="icon"><i class="fas fa-draw-polygon"></i></span><span class="tl">Polygon</span></button>
+          <button class="button" id="useview" title="Use the visible map as a rectangle"><span class="icon"><i class="fas fa-expand"></i></span><span class="tl">Use view</span></button>
+          <button class="button" id="clearshape" title="Remove the shape" aria-label="Remove the shape"><span class="icon has-text-danger"><i class="fas fa-trash"></i></span></button>
+        </div>
+        <form class="field has-addons" id="jumpform">
+          <div class="control is-expanded"><input class="input" id="jump" type="search" placeholder="Place or GPS, e.g. 48.8584, 2.2945" aria-label="Jump to a place or GPS coordinates" autocomplete="off"></div>
+          <div class="control"><button class="button" type="submit" aria-label="Go"><span class="icon"><i class="fas fa-search"></i></span></button></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="s-feat" class="pane" aria-labelledby="h-feat">
+    <div class="stick">
+    <div class="step"><span class="stepn">2</span><h2 class="title is-5" id="h-feat">Features</h2></div>
+    <div class="control has-icons-left"><input class="input" id="pf" type="search" placeholder="Search all presets (e.g. church, bridge, hamlet)" aria-label="Search all presets"><span class="icon is-left"><i class="fas fa-search"></i></span></div>
+    <div class="picker">
+      <nav class="cats" id="cats" aria-label="Preset categories"></nav>
+      <div class="pbox"><p class="ptitle" id="ptitle"></p><div class="buttons are-small" id="presets"></div></div>
+    </div>
+    <div class="buttons">
+      <button class="button is-link is-light" id="addf"><span class="icon"><i class="fas fa-plus"></i></span><span>Custom feature</span></button>
+      <button class="button" id="clearf"><span class="icon"><i class="fas fa-times"></i></span><span>Remove all</span></button>
+    </div>
+    </div>
+  </section>
+
+  <section id="s-list" class="pane" aria-labelledby="h-list">
+    <div class="step"><h2 class="title is-5" id="h-list">Your features</h2><span class="tag is-light" id="fcount">0</span></div>
+    <div class="feats" style="margin-top:0" id="feats"></div>
+  </section>
+
+  <section id="s-opt" class="pane" aria-labelledby="h-opt">
+    <div class="step"><span class="stepn">3</span><h2 class="title is-5" id="h-opt">Distance and output</h2></div>
+    <label class="label" for="dist">Default distance between feature 1 and its neighbours</label>
+    <div class="range">
+      <input type="range" id="distr" min="10" max="2000" step="10" aria-label="Distance slider">
+      <div class="field has-addons"><div class="control is-expanded"><input class="input" id="dist" type="number" min="1" inputmode="numeric"></div><div class="control"><span class="button is-static">m</span></div></div>
+    </div>
+    <p class="help-line">Each neighbour can override this in its own card.</p>
+    <div class="checks">
+      <label class="checkbox"><input type="checkbox" id="ci"> Ignore upper and lower case in text matches</label>
+      <label class="checkbox"><input type="checkbox" id="nb"> Also show the neighbours that were found</label>
+    </div>
+    <div class="opts">
+      <div class="field"><label class="label" for="fmt">Output</label><div class="select is-fullwidth"><select id="fmt"><option value="json">Map (JSON)</option><option value="csv">Table (CSV)</option></select></div></div>
+      <div class="field"><label class="label" for="out">Geometry</label><div class="select is-fullwidth"><select id="out"><option value="center">Centre points</option><option value="geom">Full shapes</option></select></div></div>
+      <div class="field"><label class="label" for="limit">Max. results</label><input class="input" id="limit" inputmode="numeric" placeholder="No limit"></div>
+      <div class="field"><label class="label" for="timeout">Timeout</label><div class="select is-fullwidth"><select id="timeout"><option value="60">60 s</option><option value="120">120 s</option><option value="180">180 s</option><option value="300">300 s</option></select></div></div>
+    </div>
+  </section>
+
+  <section id="plan" class="pane" aria-labelledby="h-plan">
+    <div>
+      <div class="planhead"><h2 class="title is-5" id="h-plan">Search plan</h2><span class="tag is-light" id="status"></span></div>
+      <p id="sum"></p>
+      <p class="notification is-warning is-light" id="warn" hidden></p>
+      <div class="buttons planbtns">
+        <a class="button is-success" data-run href="#" target="_blank" rel="noopener"><span class="icon"><i class="fas fa-play"></i></span><span>Run in overpass turbo</span></a>
+        <button class="button" id="showq"><span class="icon"><i class="fas fa-code"></i></span><span>View query</span></button>
+      </div>
+    </div>
+    <div class="fig" id="fig" aria-label="Diagram of the search plan"></div>
+  </section>
+
+  <p class="credits">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors · Place search by <a href="https://nominatim.org" target="_blank" rel="noopener">Nominatim</a> · Queries run on <a href="https://overpass-turbo.eu" target="_blank" rel="noopener">overpass turbo</a>, which this page is not affiliated with.</p>
+</main>
+
+<div class="modal" id="qmodal" role="dialog" aria-modal="true" aria-labelledby="qtitle">
+  <div class="modal-background" data-close></div>
+  <div class="modal-card">
+    <header class="modal-card-head"><p class="modal-card-title" id="qtitle">Export query</p><button class="delete" aria-label="Close" data-close></button></header>
+    <section class="modal-card-body"><div class="code" id="code"></div></section>
+    <footer class="modal-card-foot">
+      <button class="button" id="copy2"><span class="icon"><i class="fas fa-copy"></i></span><span>Copy</span></button>
+      <button class="button" id="download"><span class="icon"><i class="fas fa-download"></i></span><span>Download .overpassql</span></button>
+      <a class="button is-success" data-run href="#" target="_blank" rel="noopener"><span class="icon"><i class="fas fa-play"></i></span><span>Run in turbo</span></a>
+    </footer>
+  </div>
+</div>
+
+<div class="toast notification is-dark" id="toast" role="status" aria-live="polite" hidden></div>
+
+<datalist id="keys"></datalist><div id="vlists" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const H = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLORS = ['#8fb3cf','#e0a899','#a9c8a0','#e3c98f','#b9a9d4','#94c6c2','#d9a7bd'];
+const OPS = [['=','equals'],['!=','does not equal'],['~','contains'],['!~','does not contain'],['^','starts with'],['$','ends with'],['?','exists'],['!?','does not exist'],['re','matches regex'],['>=','≥ (number)'],['<=','≤ (number)'],['>','> (number)'],['<','< (number)']];
+const TYPES = [['nwr','Any element'],['node','Nodes (points)'],['way','Ways (lines, areas)'],['wr','Ways + relations (areas)'],['relation','Relations']];
+const MODES = [['draw','Draw on map','fa-draw-polygon'],['place','Place','fa-map-marker-alt'],['country','Country','fa-flag'],['world','Worldwide','fa-globe']];
+const VALS = {place:'city town village hamlet isolated_dwelling farm suburb borough quarter neighbourhood locality island islet square',boundary:'administrative postal_code protected_area national_park',admin_level:'2 3 4 5 6 7 8 9 10',capital:'yes 2 4 6',emergency:'defibrillator fire_hydrant phone siren ambulance_station',amenity:'parking fuel restaurant cafe fast_food bar pub pharmacy hospital clinic doctors school university courthouse townhall police fire_station post_office bank atm place_of_worship toilets fountain bench drinking_water marketplace library cinema theatre bus_station charging_station car_wash recycling grave_yard prison',shop:'supermarket convenience bakery butcher clothes hairdresser car car_repair hardware doityourself mall department_store florist optician mobile_phone tobacco kiosk',highway:'motorway trunk primary secondary tertiary residential service unclassified track path footway cycleway pedestrian bus_stop traffic_signals crossing stop street_lamp',building:'yes house apartments residential commercial industrial retail church school garage warehouse',railway:'rail station halt tram subway level_crossing platform abandoned',leisure:'park playground pitch stadium sports_centre swimming_pool garden marina golf_course',landuse:'residential industrial commercial retail farmland forest meadow cemetery military quarry construction railway',natural:'water wood tree beach cliff peak scrub grassland wetland coastline',man_made:'water_tower lighthouse mast tower chimney bridge pier silo antenna crane windmill',power:'tower pole line substation plant generator',historic:'monument memorial castle ruins archaeological_site wayside_cross',waterway:'river stream canal drain dam weir',tourism:'hotel museum viewpoint attraction camp_site information picnic_site',religion:'christian muslim jewish buddhist hindu',sport:'soccer tennis basketball baseball rugby_union swimming equestrian',bridge:'yes viaduct',tunnel:'yes',junction:'roundabout',aeroway:'aerodrome helipad runway',military:'barracks base airfield danger_area'};
+const KEYS = Object.keys(VALS).concat(['population','postal_code','is_in','name','brand','operator','ref','building:levels','height','addr:city','addr:street','generator:source','tower:type','lanes','maxspeed','oneway','surface','office','craft','denomination','barrier','emergency','wikidata']);
+const P = (n,t,m,c) => [n,t,m,c];
+const PRESETS = [
+ ['Shops & food',[P('Supermarket','nwr','AND',[['shop','=','supermarket']]),P('Convenience store','nwr','AND',[['shop','=','convenience']]),P('Bakery','nwr','AND',[['shop','=','bakery']]),P('Pharmacy','nwr','AND',[['amenity','=','pharmacy']]),P('Fuel station','nwr','AND',[['amenity','=','fuel']]),P('Restaurant','nwr','AND',[['amenity','=','restaurant']]),P('Fast food','nwr','AND',[['amenity','=','fast_food']]),P('Café or bar','nwr','OR',[['amenity','=','cafe'],['amenity','=','bar'],['amenity','=','pub']]),P('Bank','nwr','AND',[['amenity','=','bank']]),P('ATM','node','AND',[['amenity','=','atm']]),P('Shop (any)','nwr','AND',[['shop','?','']])]],
+ ['Public services',[P('Courthouse','nwr','AND',[['amenity','=','courthouse']]),P('Town hall','nwr','AND',[['amenity','=','townhall']]),P('Police','nwr','AND',[['amenity','=','police']]),P('Fire station','nwr','AND',[['amenity','=','fire_station']]),P('Post office','nwr','AND',[['amenity','=','post_office']]),P('School','nwr','AND',[['amenity','=','school']]),P('University','nwr','AND',[['amenity','=','university']]),P('Hospital','nwr','AND',[['amenity','=','hospital']]),P('Church','nwr','AND',[['amenity','=','place_of_worship'],['religion','=','christian']]),P('Mosque','nwr','AND',[['amenity','=','place_of_worship'],['religion','=','muslim']]),P('Synagogue','nwr','AND',[['amenity','=','place_of_worship'],['religion','=','jewish']]),P('Cemetery','wr','OR',[['landuse','=','cemetery'],['amenity','=','grave_yard']]),P('Parking','nwr','AND',[['amenity','=','parking']]),P('Library','nwr','AND',[['amenity','=','library']]),P('Prison','nwr','AND',[['amenity','=','prison']]),P('Embassy or consulate','nwr','OR',[['office','=','diplomatic'],['amenity','=','embassy']]),P('Kindergarten','nwr','AND',[['amenity','=','kindergarten']]),P('Doctor or clinic','nwr','OR',[['amenity','=','doctors'],['amenity','=','clinic']]),P('Dentist','nwr','AND',[['amenity','=','dentist']]),P('Community centre','nwr','AND',[['amenity','=','community_centre']]),P('Marketplace','nwr','AND',[['amenity','=','marketplace']]),P('Public toilets','nwr','AND',[['amenity','=','toilets']]),P('Recycling point','nwr','AND',[['amenity','=','recycling']]),P('Defibrillator','node','AND',[['emergency','=','defibrillator']]),P('Fire hydrant','node','AND',[['emergency','=','fire_hydrant']])]],
+ ['Places & areas',[P('City','nwr','AND',[['place','=','city']]),P('Town','nwr','AND',[['place','=','town']]),P('Village','nwr','AND',[['place','=','village']]),P('Hamlet','nwr','AND',[['place','=','hamlet']]),P('Isolated dwelling','nwr','AND',[['place','=','isolated_dwelling']]),P('Farm','nwr','AND',[['place','=','farm']]),P('Suburb or district','nwr','OR',[['place','=','suburb'],['place','=','borough'],['place','=','quarter']]),P('Neighbourhood','nwr','AND',[['place','=','neighbourhood']]),P('Named locality','nwr','AND',[['place','=','locality']]),P('Island','nwr','OR',[['place','=','island'],['place','=','islet']]),P('Capital city','nwr','AND',[['place','?',''],['capital','=','yes']]),P('Town, 10,000+ people','nwr','AND',[['place','?',''],['population','>=','10000']]),P('City, 100,000+ people','nwr','AND',[['place','?',''],['population','>=','100000']]),P('Municipality boundary','relation','AND',[['boundary','=','administrative'],['admin_level','=','8']]),P('County / department boundary','relation','AND',[['boundary','=','administrative'],['admin_level','=','6']]),P('Region / state boundary','relation','AND',[['boundary','=','administrative'],['admin_level','=','4']]),P('Postcode area','relation','AND',[['boundary','=','postal_code']])]],
+ ['Transport',[P('Train station','nwr','AND',[['railway','=','station']]),P('Bus stop','node','AND',[['highway','=','bus_stop']]),P('Railway line','way','AND',[['railway','=','rail']]),P('Motorway','way','AND',[['highway','=','motorway']]),P('Primary road','way','AND',[['highway','=','primary']]),P('Residential road','way','AND',[['highway','=','residential']]),P('Roundabout','way','AND',[['junction','=','roundabout']]),P('Traffic lights','node','AND',[['highway','=','traffic_signals']]),P('Pedestrian crossing','node','AND',[['highway','=','crossing']]),P('Bridge','way','AND',[['bridge','?','']]),P('Tunnel','way','AND',[['tunnel','?','']]),P('Cycleway','way','AND',[['highway','=','cycleway']]),P('Level crossing','node','AND',[['railway','=','level_crossing']]),P('Airport','nwr','AND',[['aeroway','=','aerodrome']]),P('Helipad','nwr','AND',[['aeroway','=','helipad']]),P('Tram stop','node','AND',[['railway','=','tram_stop']]),P('Metro station','nwr','AND',[['station','=','subway']]),P('Ferry terminal','nwr','AND',[['amenity','=','ferry_terminal']]),P('Harbour or marina','nwr','OR',[['leisure','=','marina'],['harbour','=','yes']]),P('EV charging','nwr','AND',[['amenity','=','charging_station']]),P('Street lamp','node','AND',[['highway','=','street_lamp']]),P('Stop sign','node','AND',[['highway','=','stop']]),P('Speed camera','node','AND',[['highway','=','speed_camera']]),P('Gate or barrier','node','OR',[['barrier','=','gate'],['barrier','=','lift_gate']])]],
+ ['Buildings & landmarks',[P('Building','wr','AND',[['building','?','']]),P('Building, 5+ floors','wr','AND',[['building','?',''],['building:levels','>=','5']]),P('Water tower','nwr','AND',[['man_made','=','water_tower']]),P('Lighthouse','nwr','AND',[['man_made','=','lighthouse']]),P('Wind turbine','node','AND',[['generator:source','=','wind']]),P('Power pylon','node','AND',[['power','=','tower']]),P('Mast or antenna','nwr','OR',[['man_made','=','mast'],['tower:type','=','communication']]),P('Chimney','nwr','AND',[['man_made','=','chimney']]),P('Stadium','nwr','AND',[['leisure','=','stadium']]),P('Football pitch','nwr','AND',[['leisure','=','pitch'],['sport','=','soccer']]),P('Swimming pool','nwr','AND',[['leisure','=','swimming_pool']]),P('Fountain','nwr','AND',[['amenity','=','fountain']]),P('Monument','nwr','OR',[['historic','=','monument'],['historic','=','memorial']]),P('Castle','nwr','AND',[['historic','=','castle']]),P('Military area','wr','AND',[['landuse','=','military']])]],
+ ['Infrastructure',[P('Power substation','nwr','AND',[['power','=','substation']]),P('Power line','way','AND',[['power','=','line']]),P('Power plant','nwr','AND',[['power','=','plant']]),P('Solar farm','nwr','AND',[['plant:source','=','solar']]),P('Solar panel','nwr','AND',[['generator:source','=','solar']]),P('Dam','nwr','OR',[['waterway','=','dam'],['waterway','=','weir']]),P('Wastewater plant','nwr','AND',[['man_made','=','wastewater_plant']]),P('Storage tank or silo','nwr','OR',[['man_made','=','storage_tank'],['man_made','=','silo']]),P('Crane','nwr','AND',[['man_made','=','crane']]),P('Surveillance camera','node','AND',[['man_made','=','surveillance']]),P('Telecom tower','nwr','AND',[['tower:type','=','communication']]),P('Quarry','wr','AND',[['landuse','=','quarry']]),P('Construction site','wr','AND',[['landuse','=','construction']]),P('Railway yard','wr','AND',[['landuse','=','railway']])]],
+ ['Tourism & leisure',[P('Hotel','nwr','AND',[['tourism','=','hotel']]),P('Camp site','nwr','AND',[['tourism','=','camp_site']]),P('Museum','nwr','AND',[['tourism','=','museum']]),P('Viewpoint','node','AND',[['tourism','=','viewpoint']]),P('Attraction','nwr','AND',[['tourism','=','attraction']]),P('Playground','nwr','AND',[['leisure','=','playground']]),P('Sports centre','nwr','AND',[['leisure','=','sports_centre']]),P('Tennis court','nwr','AND',[['leisure','=','pitch'],['sport','=','tennis']]),P('Golf course','wr','AND',[['leisure','=','golf_course']]),P('Cinema','nwr','AND',[['amenity','=','cinema']]),P('Theatre','nwr','AND',[['amenity','=','theatre']]),P('Picnic site','nwr','AND',[['tourism','=','picnic_site']]),P('Ruins','nwr','AND',[['historic','=','ruins']]),P('Wayside cross or shrine','node','OR',[['historic','=','wayside_cross'],['historic','=','wayside_shrine']])]],
+ ['Nature & land',[P('River or stream','way','OR',[['waterway','=','river'],['waterway','=','stream']]),P('Water body','wr','AND',[['natural','=','water']]),P('Forest','wr','OR',[['landuse','=','forest'],['natural','=','wood']]),P('Park','wr','AND',[['leisure','=','park']]),P('Beach','wr','AND',[['natural','=','beach']]),P('Cliff','way','AND',[['natural','=','cliff']]),P('Peak','node','AND',[['natural','=','peak']]),P('Industrial area','wr','AND',[['landuse','=','industrial']]),P('Farmland','wr','AND',[['landuse','=','farmland']]),P('Vineyard','wr','AND',[['landuse','=','vineyard']]),P('Orchard','wr','AND',[['landuse','=','orchard']]),P('Meadow or grassland','wr','OR',[['landuse','=','meadow'],['natural','=','grassland']]),P('Wetland','wr','AND',[['natural','=','wetland']]),P('Single tree','node','AND',[['natural','=','tree']]),P('Coastline','way','AND',[['natural','=','coastline']]),P('Canal','way','AND',[['waterway','=','canal']]),P('Spring','node','AND',[['natural','=','spring']]),P('Cave entrance','node','AND',[['natural','=','cave_entrance']])]]];
+const ISO = 'AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PS PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TW TZ UA UG US UY UZ VA VC VE VN VU WS XK YE ZA ZM ZW'.split(' ');
+let DN = null; try { DN = new Intl.DisplayNames(['en'], {type:'region'}); } catch (e) {}
+const cname = c => { try { return DN ? DN.of(c) : c; } catch (e) { return c; } };
+
+/* ---------- state ---------- */
+const blank = () => ({area:{mode:'draw',shape:null,pin:null,country:'',place:'',sel:null,view:null},dist:100,ci:true,nb:true,fmt:'json',out:'center',limit:'',timeout:'120',features:[]});
+const KEY = 'oqb-state-v1';
+function sanitize(o) {
+  const b = blank();
+  if (!o || typeof o !== 'object') return b;
+  const s = Object.assign(b, o);
+  s.area = Object.assign(blank().area, o.area || {});
+  if (!['draw', 'place', 'country', 'world'].includes(s.area.mode)) s.area.mode = 'draw';
+  s.features = Array.isArray(o.features) ? o.features.filter(f => f && Array.isArray(f.conds)) : [];
+  return s;
+}
+let S;
+try {
+  const m = location.hash.match(/^#s=(.+)$/);
+  if (m) S = sanitize(JSON.parse(decodeURIComponent(escape(atob(m[1])))));
+} catch (e) {}
+if (!S) { try { S = sanitize(JSON.parse(localStorage.getItem(KEY))); } catch (e) { S = blank(); } }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ---------- static lists ---------- */
+$('keys').innerHTML = KEYS.map(k => `<option value="${H(k)}">`).join('');
+$('vlists').innerHTML = Object.entries(VALS).map(([k,v]) => `<datalist id="v-${H(k)}">${v.split(' ').map(x => `<option value="${H(x)}">`).join('')}</datalist>`).join('');
+$('country').innerHTML = '<option value="">Choose a country…</option>' + ISO.map(c => [c, cname(c)]).sort((a,b) => a[1].localeCompare(b[1],'en')).map(([c,n]) => `<option value="${c}">${H(n)}</option>`).join('');
+
+/* ---------- map ---------- */
+const hasL = typeof L !== 'undefined' && L.Draw;
+let map = null, drawn = null, placeLayer = null, pinLayer = null, handler = null;
+const SHAPE = {color:'#3e8ed0', weight:2, fillOpacity:.12};
+if (hasL) {
+  const v = S.area.view;
+  map = L.map('map', {worldCopyJump:true}).setView(v ? [v.lat, v.lon] : [30, 10], v ? v.z : 2);
+  const osmAttr = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+  const ref = {referrerPolicy:'strict-origin-when-cross-origin'};
+  const bases = {
+    'OSM Humanitarian': L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', Object.assign({maxZoom:19, subdomains:'abc', attribution:osmAttr + ', style <a href="https://www.hotosm.org/">HOT</a> hosted by <a href="https://openstreetmap.fr/">OSM France</a>'}, ref)),
+    'OSM France': L.tileLayer('https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png', Object.assign({maxZoom:20, subdomains:'abc', attribution:osmAttr + ', tiles by <a href="https://openstreetmap.fr/">OSM France</a>'}, ref)),
+    'OpenStreetMap': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', Object.assign({maxZoom:19, attribution:osmAttr}, ref)),
+    'OpenTopoMap': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', Object.assign({maxZoom:17, subdomains:'abc', attribution:osmAttr + ', SRTM, style © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)'}, ref)),
+    'Satellite (Esri)': L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:19, attribution:'Imagery © Esri, Maxar, Earthstar Geographics and the GIS user community'})
+  };
+  let baseName = 'OSM Humanitarian';
+  try { const b = localStorage.getItem('oqb-base'); if (bases[b]) baseName = b; } catch (e) {}
+  bases[baseName].addTo(map);
+  L.control.layers(bases, null, {position:'bottomleft'}).addTo(map);
+  map.on('baselayerchange', e => { try { localStorage.setItem('oqb-base', e.name); } catch (err) {} });
+  drawn = L.featureGroup().addTo(map);
+  placeLayer = L.featureGroup();
+  map.createPane('pin').style.zIndex = 650;
+  pinLayer = L.featureGroup().addTo(map);
+  map.on('moveend', () => { const c = map.getCenter(); S.area.view = {lat:+c.lat.toFixed(5), lon:+c.lng.toFixed(5), z:map.getZoom()}; save(); setRunUrl(); });
+  map.on(L.Draw.Event.CREATED, e => { drawn.clearLayers(); drawn.addLayer(e.layer); editable(e.layer); readShape(e.layer); });
+  map.on('draw:editmove draw:editresize draw:editvertex', () => { const l = drawn.getLayers()[0]; if (l) readShape(l); });
+  map.on('draw:drawstop', () => { handler = null; markTool(null); });
+  if (S.area.shape) restoreShape(S.area.shape);
+  if (S.area.sel) showPlaceBox(S.area.sel);
+  if (S.area.pin) setPin(S.area.pin.lat, S.area.pin.lon, S.area.pin.label, false);
+} else {
+  $('mappane').insertAdjacentHTML('beforeend', '<div class="maperr">The map could not load. Check your connection, then reload the page.</div>');
+}
+function editable(l) { try { l.editing && l.editing.enable(); } catch (e) {} }
+function readShape(l) {
+  const r6 = x => +x.toFixed(6);
+  if (l instanceof L.Rectangle) { const b = l.getBounds(); S.area.shape = {kind:'rect', s:r6(b.getSouth()), w:r6(b.getWest()), n:r6(b.getNorth()), e:r6(b.getEast())}; }
+  else if (l instanceof L.Circle) { const c = l.getLatLng(); S.area.shape = {kind:'circle', lat:r6(c.lat), lon:r6(c.lng), r:Math.max(1, Math.round(l.getRadius()))}; }
+  else if (l instanceof L.Polygon) { const pts = l.getLatLngs()[0].map(p => [r6(p.lat), r6(p.lng)]); S.area.shape = {kind:'poly', pts}; }
+  gen();
+}
+function restoreShape(s) {
+  let l = null;
+  if (s.kind === 'rect') l = L.rectangle([[s.s, s.w], [s.n, s.e]], SHAPE);
+  else if (s.kind === 'circle') l = L.circle([s.lat, s.lon], Object.assign({radius:s.r}, SHAPE));
+  else if (s.kind === 'poly' && Array.isArray(s.pts) && s.pts.length > 2) l = L.polygon(s.pts, SHAPE);
+  if (!l) return;
+  drawn.clearLayers(); drawn.addLayer(l); editable(l);
+}
+function markTool(t) { document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('is-active-tool', b.dataset.tool === t)); $('map').classList.toggle('drawing', !!t); }
+function startDraw(t) {
+  if (!hasL) return;
+  if (handler) handler.disable();
+  if (t === 'rect') handler = new L.Draw.Rectangle(map, {shapeOptions:SHAPE, showArea:false});
+  else if (t === 'circle') handler = new L.Draw.Circle(map, {shapeOptions:SHAPE, showRadius:true, metric:true});
+  else handler = new L.Draw.Polygon(map, {shapeOptions:SHAPE, allowIntersection:false, showArea:false, showLength:false});
+  handler.enable(); markTool(t);
+  toast(t === 'poly' ? 'Click to add corners. Click the first corner to finish.' : 'Press and drag on the map.');
+}
+function showPlaceBox(sel, geo) {
+  if (!hasL) return;
+  placeLayer.clearLayers();
+  let lay = null;
+  if (geo && /Polygon/.test(geo.type)) lay = L.geoJSON(geo, {style:SHAPE});
+  else if (sel.bbox) lay = L.rectangle([[sel.bbox[0], sel.bbox[2]], [sel.bbox[1], sel.bbox[3]]], Object.assign({dashArray:'6 6'}, SHAPE));
+  if (lay) placeLayer.addLayer(lay);
+}
+
+/* ---------- Nominatim ---------- */
+async function nominatim(q, limit) {
+  const u = `https://nominatim.openstreetmap.org/search?format=jsonv2&polygon_geojson=1&polygon_threshold=0.003&accept-language=en&limit=${limit}&q=${encodeURIComponent(q)}`;
+  const r = await fetch(u, {headers:{'Accept':'application/json'}});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+let lastResults = [];
+$('placeform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('place').value.trim(); if (!q) return;
+  const box = $('results'); box.hidden = false; box.innerHTML = '<button disabled>Searching…</button>';
+  try {
+    lastResults = await nominatim(q, 8);
+    if (!lastResults.length) { box.innerHTML = '<button disabled>No place found. Try another spelling.</button>'; return; }
+    box.innerHTML = lastResults.map((r, i) => {
+      const ok = r.osm_type === 'relation' || r.osm_type === 'way';
+      return `<button type="button" data-r="${i}" ${ok ? '' : 'disabled'}>${H(r.name || r.display_name)}<small>${H(r.display_name)} · ${H(r.category || r.class || '')} ${H(r.type || '')}${ok ? '' : ' · a point, not an area'}</small></button>`;
+    }).join('');
+  } catch (err) { box.innerHTML = '<button disabled>Place search is unavailable right now. Check your connection and try again.</button>'; }
+});
+$('results').addEventListener('click', e => {
+  const b = e.target.closest('[data-r]'); if (!b) return;
+  const r = lastResults[+b.dataset.r];
+  S.area.sel = {name:r.name || r.display_name.split(',')[0], full:r.display_name, type:r.osm_type, id:+r.osm_id, bbox:(r.boundingbox || []).map(Number)};
+  S.area.place = $('place').value.trim();
+  $('results').hidden = true;
+  showPlaceBox(S.area.sel, r.geojson); renderSel(); gen();
+});
+/* ---------- GPS pin ---------- */
+const okLL = (a, b) => isFinite(a) && isFinite(b) && Math.abs(a) <= 90 && Math.abs(b) <= 180;
+function dms(part) {
+  const m = part.trim().toUpperCase().match(/^([NSEW])?\s*(-?\d+(?:[.,]\d+)?)\s*[°º:\s]?\s*(?:(\d+(?:[.,]\d+)?)\s*['′’:\s]?\s*)?(?:(\d+(?:[.,]\d+)?)\s*(?:["″”]|'')?\s*)?([NSEW])?$/);
+  if (!m) return null;
+  const h = m[1] || m[5] || '';
+  let v = Math.abs(+m[2].replace(',', '.')) + (+(m[3] || '0').replace(',', '.')) / 60 + (+(m[4] || '0').replace(',', '.')) / 3600;
+  if (m[2].startsWith('-') || h === 'S' || h === 'W') v = -v;
+  return {v, h};
+}
+function parseCoords(q) {
+  const s = q.trim();
+  const g = s.match(/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/) || s.match(/[?&](?:q|query|ll|mlat)=(-?\d+\.\d+)(?:,|%2C|&mlon=)(-?\d+\.\d+)/i);
+  if (g && okLL(+g[1], +g[2])) return [+g[1], +g[2]];
+  if (/[NSEW°'"″′]/i.test(s)) {
+    const m = s.toUpperCase().match(/^(.*?[NS])\s*[,;]?\s*(.*[EW])$/) || s.toUpperCase().match(/^([NS].*?)\s*[,;]?\s*([EW].*)$/);
+    if (m) { const a = dms(m[1]), b = dms(m[2]); if (a && b && okLL(a.v, b.v)) return [a.v, b.v]; }
+  }
+  for (const parts of [s.split(/\s*;\s*/), s.split(/\s*,\s*|\s+/), s.split(/\s+/)]) {
+    if (parts.length !== 2) continue;
+    const a = Number(parts[0].replace(',', '.')), b = Number(parts[1].replace(',', '.'));
+    if (parts.every(x => /^-?\d+(?:[.,]\d+)?$/.test(x)) && okLL(a, b)) return [a, b];
+  }
+  return null;
+}
+function setPin(lat, lon, label, fly) {
+  if (!hasL) return;
+  pinLayer.clearLayers();
+  const r6 = x => +(+x).toFixed(6);
+  lat = r6(lat); lon = r6(lon);
+  S.area.pin = {lat, lon, label:label || ''}; save();
+  const m = L.circleMarker([lat, lon], {pane:'pin', radius:7, color:'#fff', weight:2, fillColor:'#e8384f', fillOpacity:1}).addTo(pinLayer);
+  const box = document.createElement('div'); box.className = 'pinpop';
+  box.innerHTML = `${label ? `<div>${H(label)}</div>` : ''}<b>${lat}, ${lon}</b><div class="buttons are-small"><button class="button is-link" data-pin="circle">Circle from here</button><button class="button" data-pin="copy">Copy</button><button class="button is-danger is-light" data-pin="del">Remove pin</button></div>`;
+  box.addEventListener('click', e => {
+    const a = e.target.closest('[data-pin]'); if (!a) return;
+    if (a.dataset.pin === 'circle') circleFromPin();
+    else if (a.dataset.pin === 'copy') copyText(`${lat}, ${lon}`, 'Coordinates copied.');
+    else { pinLayer.clearLayers(); S.area.pin = null; save(); }
+  });
+  m.bindPopup(box, {minWidth:200});
+  m.bindTooltip(`${lat}, ${lon}`, {direction:'top', offset:[0, -8]});
+  if (fly) { map.setView([lat, lon], Math.max(map.getZoom(), 16)); setTimeout(() => m.openPopup(), 300); }
+}
+function circleFromPin() {
+  const p = S.area.pin; if (!p) return;
+  map.closePopup();
+  const cur = drawn.getLayers()[0];
+  const r = cur instanceof L.Circle ? cur.getRadius() : Math.max(50, Math.round(map.distance(map.getBounds().getCenter(), map.getBounds().getNorthEast()) / 4));
+  const l = L.circle([p.lat, p.lon], Object.assign({radius:r}, SHAPE));
+  drawn.clearLayers(); drawn.addLayer(l); editable(l); readShape(l);
+  map.fitBounds(l.getBounds(), {padding:[30, 30]});
+  toast('Circle centred on the pin. Drag the white handle on its edge to set the radius.');
+}
+$('jumpform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const q = $('jump').value.trim(); if (!q || !hasL) return;
+  const c = parseCoords(q);
+  if (c) { setPin(c[0], c[1], '', true); return; }
+  try {
+    const r = (await nominatim(q, 1))[0];
+    if (!r) { toast('Place not found. For GPS, type latitude then longitude, e.g. 48.8584, 2.2945'); return; }
+    const b = r.boundingbox.map(Number);
+    map.fitBounds([[b[0], b[2]], [b[1], b[3]]]);
+    setPin(+r.lat, +r.lon, r.display_name, false);
+  } catch (err) { toast('Place search is unavailable right now. GPS coordinates still work.'); }
+});
+function renderSel() {
+  const s = S.area.sel;
+  $('selected').innerHTML = s ? `<span class="tag is-success is-light is-medium">${H(s.name)} <small>&nbsp;(${H(s.type)} ${H(s.id)})</small><button class="delete is-small" id="unsel" aria-label="Clear place"></button></span><p class="help-line">${H(s.full)}</p>` : '<p class="help-line">Search, then pick a result. Only areas (relations or closed ways) can be used.</p>';
+}
+$('selected').addEventListener('click', e => { if (e.target.id === 'unsel') { S.area.sel = null; if (placeLayer) placeLayer.clearLayers(); renderSel(); gen(); } });
+
+/* ---------- area UI ---------- */
+function renderArea() {
+  const A = S.area;
+  $('modes').innerHTML = MODES.map(([m, l, ic]) => `<li class="${A.mode === m ? 'is-active' : ''}"><a href="#" data-mode="${m}"><span class="icon is-small"><i class="fas ${ic}"></i></span><span>${l}</span></a></li>`).join('');
+  MODES.forEach(([m]) => { $('pz-' + m).hidden = A.mode !== m; });
+  $('mappane').hidden = A.mode !== 'draw';
+  $('country').value = A.country || '';
+  $('place').value = A.place || '';
+  renderSel();
+  if (hasL) {
+    if (A.mode === 'draw') { map.addLayer(drawn); map.removeLayer(placeLayer); }
+    else { map.removeLayer(drawn); if (handler) handler.disable(); }
+    if (A.mode === 'place') map.addLayer(placeLayer); else map.removeLayer(placeLayer);
+    setTimeout(() => map.invalidateSize(), 0);
+  }
+}
+$('modes').addEventListener('click', e => { const a = e.target.closest('[data-mode]'); if (!a) return; e.preventDefault(); S.area.mode = a.dataset.mode; renderArea(); gen(); });
+document.querySelectorAll('[data-tool]').forEach(b => b.addEventListener('click', () => startDraw(b.dataset.tool)));
+$('useview').addEventListener('click', () => { if (!hasL) return; const b = map.getBounds(); const l = L.rectangle(b.pad(-0.05), SHAPE); drawn.clearLayers(); drawn.addLayer(l); editable(l); readShape(l); });
+$('clearshape').addEventListener('click', () => { if (drawn) drawn.clearLayers(); if (handler) handler.disable(); S.area.shape = null; gen(); });
+$('country').addEventListener('input', () => { S.area.country = $('country').value; gen(); });
+$('place').addEventListener('input', () => { S.area.place = $('place').value; save(); });
+
+/* ---------- presets ---------- */
+let cat = 0;
+function renderPresets() {
+  const qq = $('pf').value.trim();
+  $('cats').innerHTML = PRESETS.map(([g, items], i) => `<button type="button" aria-pressed="${!qq && i === cat}" class="cat ${!qq && i === cat ? 'is-active' : ''}" data-cat="${i}"><span>${H(g)}</span><span class="cn">${items.length}</span></button>`).join('');
+  const q = $('pf').value.trim().toLowerCase();
+  const pool = q ? PRESETS.flatMap(([, items], gi) => items.map((p, i) => [p, gi, i])) : PRESETS[cat][1].map((p, i) => [p, cat, i]);
+  const list = pool.filter(([p]) => !q || p[0].toLowerCase().includes(q) || p[3].some(c => (c[0] + ' ' + c[2]).toLowerCase().includes(q)));
+  $('ptitle').textContent = qq ? `${list.length} preset${list.length === 1 ? '' : 's'} matching “${qq}”` : PRESETS[cat][0];
+  $('presets').innerHTML = list.length ? list.map(([p, g, i]) => `<button class="button is-rounded" data-g="${g}" data-i="${i}" title="${H(p[3].map(c => c[0] + (c[1] === '?' ? '' : '=' + c[2])).join(p[2] === 'OR' ? ' or ' : ' and '))}">${H(p[0])}</button>`).join('') : '<p class="help-line">No preset matches. Add a custom feature instead.</p>';
+}
+$('cats').addEventListener('click', e => { const a = e.target.closest('[data-cat]'); if (!a) return; e.preventDefault(); cat = +a.dataset.cat; $('pf').value = ''; renderPresets(); });
+$('pf').addEventListener('input', renderPresets);
+const mk = (name, type, method, conds) => ({name, type, method, rel:'near', dist:'', conds:conds.map(([k, op, v]) => ({k, op, v}))});
+$('presets').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]'); if (!b) return;
+  const p = PRESETS[b.dataset.g][1][b.dataset.i];
+  S.features.push(mk(p[0], p[1], p[2], p[3])); renderFeats(); gen();
+  toast(`“${p[0]}” added as feature ${S.features.length}`);
+});
+$('addf').addEventListener('click', () => { S.features.push(mk('Custom feature', 'nwr', 'AND', [['', '=', '']])); renderFeats(); gen(); const ks = $('feats').querySelectorAll('.k input'); if (ks.length) ks[ks.length - 1].focus(); });
+$('clearf').addEventListener('click', () => { S.features = []; renderFeats(); gen(); });
+
+/* ---------- features ---------- */
+const needsV = op => op !== '?' && op !== '!?';
+function renderFeats() {
+  const F = S.features;
+  if (!F.length) {
+    $('feats').innerHTML = '<div class="notification is-light">No features yet. Pick a preset or add a custom feature. Feature 1 is what you are looking for; the next ones are things that must (or must not) be near it.</div>';
+    return;
+  }
+  $('feats').innerHTML = F.map((f, i) => {
+    const c = COLORS[i % COLORS.length];
+    const conds = f.conds.map((d, j) => `<div class="cond">
+      <div class="control k"><input class="input" data-f="${i}" data-c="${j}" data-p="k" value="${H(d.k)}" list="keys" placeholder="key, e.g. amenity" aria-label="Key" autocapitalize="off" spellcheck="false"></div>
+      <div class="control o"><div class="select is-fullwidth"><select data-f="${i}" data-c="${j}" data-p="op" aria-label="Operator">${OPS.map(([o, l]) => `<option value="${H(o)}" ${o === d.op ? 'selected' : ''}>${H(l)}</option>`).join('')}</select></div></div>
+      <div class="control v" ${needsV(d.op) ? '' : 'hidden'}><input class="input" data-f="${i}" data-c="${j}" data-p="v" value="${H(d.v)}" list="v-${H(d.k.trim())}" placeholder="value" aria-label="Value" autocapitalize="off" spellcheck="false"></div>
+      <div class="control x"><button class="button" data-act="delc" data-f="${i}" data-c="${j}" aria-label="Remove condition"><span class="icon"><i class="fas fa-times"></i></span></button></div></div>`).join('');
+    const match = f.conds.length > 1 ? `<div class="match"><span>Match</span><div class="buttons has-addons are-small"><button class="button ${f.method === 'AND' ? 'is-link is-selected' : ''}" data-act="meth" data-v="AND" data-f="${i}">all conditions</button><button class="button ${f.method === 'OR' ? 'is-link is-selected' : ''}" data-act="meth" data-v="OR" data-f="${i}">any condition</button></div></div>` : '';
+    const rel = i ? `<div class="field"><label class="label">Position</label><div class="select is-fullwidth"><select data-f="${i}" data-p="rel"><option value="near" ${f.rel === 'near' ? 'selected' : ''}>within</option><option value="far" ${f.rel === 'far' ? 'selected' : ''}>NOT within</option></select></div></div>
+      <div class="field dist"><label class="label">Distance</label><div class="field has-addons"><div class="control is-expanded"><input class="input" data-f="${i}" data-p="dist" value="${H(f.dist)}" inputmode="numeric" placeholder="${S.dist}" aria-label="Distance in metres"></div><div class="control"><span class="button is-static">m</span></div></div></div>` : '';
+    return `<article class="feat" style="--c:${c}">
+      <div class="fhead"><span class="num">${i + 1}</span><div class="control"><input class="input" data-f="${i}" data-p="name" value="${H(f.name)}" aria-label="Feature name"></div>
+      <div class="buttons has-addons are-small"><button class="button" data-act="up" data-f="${i}" ${i ? '' : 'disabled'} title="Move up" aria-label="Move up"><span class="icon"><i class="fas fa-arrow-up"></i></span></button><button class="button" data-act="dup" data-f="${i}" title="Duplicate" aria-label="Duplicate"><span class="icon"><i class="far fa-clone"></i></span></button><button class="button is-danger is-light" data-act="del" data-f="${i}" title="Remove" aria-label="Remove feature"><span class="icon"><i class="fas fa-trash"></i></span></button></div></div>
+      <p class="role">${i ? `Neighbour of feature 1` : 'Main feature: these are the results shown on the map'}</p>
+      <div class="frow"><div class="field"><label class="label">Element type</label><div class="select is-fullwidth"><select data-f="${i}" data-p="type">${TYPES.map(([t, l]) => `<option value="${t}" ${t === f.type ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>${rel}</div>
+      ${match}${conds}
+      <button class="button is-small is-ghost" data-act="addc" data-f="${i}"><span class="icon"><i class="fas fa-plus"></i></span><span>Add condition</span></button></article>`;
+  }).join('');
+}
+$('feats').addEventListener('input', e => {
+  const el = e.target, i = +el.dataset.f, p = el.dataset.p;
+  if (isNaN(i) || !p) return;
+  const f = S.features[i];
+  if (el.dataset.c !== undefined) {
+    const d = f.conds[+el.dataset.c]; d[p] = el.value;
+    const row = el.closest('.cond');
+    if (p === 'k') row.querySelector('.v input').setAttribute('list', 'v-' + el.value.trim());
+    if (p === 'op') row.querySelector('.v').hidden = !needsV(el.value);
+  } else f[p] = el.value;
+  gen();
+});
+$('feats').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const i = +b.dataset.f, F = S.features, a = b.dataset.act;
+  if (a === 'del') F.splice(i, 1);
+  else if (a === 'dup') F.splice(i + 1, 0, JSON.parse(JSON.stringify(F[i])));
+  else if (a === 'up' && i > 0) [F[i - 1], F[i]] = [F[i], F[i - 1]];
+  else if (a === 'addc') F[i].conds.push({k:'', op:'=', v:''});
+  else if (a === 'delc') F[i].conds.splice(+b.dataset.c, 1);
+  else if (a === 'meth') F[i].method = b.dataset.v;
+  renderFeats(); gen();
+});
+
+/* ---------- options ---------- */
+function renderOpts() {
+  $('dist').value = S.dist; $('distr').value = Math.min(2000, S.dist);
+  $('ci').checked = S.ci; $('nb').checked = S.nb; $('fmt').value = S.fmt; $('out').value = S.out; $('limit').value = S.limit; $('timeout').value = S.timeout;
+  $('out').disabled = S.fmt === 'csv';
+}
+$('distr').addEventListener('input', () => { S.dist = +$('distr').value; $('dist').value = S.dist; renderFeats(); gen(); });
+$('dist').addEventListener('input', () => { const v = Math.round(+$('dist').value); if (v > 0) { S.dist = v; $('distr').value = Math.min(2000, v); renderFeats(); gen(); } });
+$('ci').addEventListener('change', () => { S.ci = $('ci').checked; gen(); });
+$('nb').addEventListener('change', () => { S.nb = $('nb').checked; gen(); });
+['fmt', 'out', 'limit', 'timeout'].forEach(k => $(k).addEventListener('input', () => { S[k] = $(k).value; renderOpts(); gen(); }));
+
+/* ---------- query generation ---------- */
+const esc = s => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+const rex = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const NEG = ['!=', '!~', '!?'];
+const num = v => Number(String(v).replace(',', '.'));
+function cond(d) {
+  const k = `"${esc(d.k.trim())}"`, v = d.v.trim(), fl = S.ci ? ',i' : '';
+  switch (d.op) {
+    case '=': return `[${k}="${esc(v)}"]`;
+    case '!=': return `[${k}!="${esc(v)}"]`;
+    case '?': return `[${k}]`;
+    case '!?': return `[!${k}]`;
+    case '~': return `[${k}~"${esc(rex(v))}"${fl}]`;
+    case '!~': return `[${k}!~"${esc(rex(v))}"${fl}]`;
+    case '^': return `[${k}~"^${esc(rex(v))}"${fl}]`;
+    case '$': return `[${k}~"${esc(rex(v))}$"${fl}]`;
+    case 're': return `[${k}~"${esc(v)}"${fl}]`;
+    default: return `(if:is_number(t[${k}])&&number(t[${k}])${d.op}${num(v)})`;
+  }
+}
+const okCond = d => d.k.trim() && (!needsV(d.op) || d.v.trim()) && (!['>', '<', '>=', '<='].includes(d.op) || isFinite(num(d.v)));
+const OPTXT = {'=':'=','!=':'≠','~':'contains','!~':'does not contain','^':'starts with','$':'ends with','?':'exists','!?':'does not exist','re':'matches','>=':'≥','<=':'≤','>':'>','<':'<'};
+const fmtN = n => Number(n).toLocaleString('en');
+let cur = '', runUrl = '';
+
+function areaPart(W) {
+  const A = S.area, L = [];
+  let sp = '', zone = '', info = '';
+  if (A.mode === 'draw') {
+    const s = A.shape;
+    if (!s) { W.push('Draw a rectangle, circle or polygon on the map, or pick another area type.'); info = 'No shape yet: pick a tool above and draw on the map.'; }
+    else if (s.kind === 'rect') { sp = `(${s.s},${s.w},${s.n},${s.e})`; zone = 'inside the drawn rectangle'; info = `Rectangle · S ${s.s}, W ${s.w}, N ${s.n}, E ${s.e}`; L.push('// Area: drawn rectangle (south,west,north,east)'); }
+    else if (s.kind === 'circle') { sp = `(around:${s.r},${s.lat},${s.lon})`; zone = `within ${fmtN(s.r)} m of the drawn centre`; info = `Circle · radius ${fmtN(s.r)} m around ${s.lat}, ${s.lon}`; L.push('// Area: drawn circle'); }
+    else { sp = `(poly:"${s.pts.map(p => p[0] + ' ' + p[1]).join(' ')}")`; zone = 'inside the drawn polygon'; info = `Polygon · ${s.pts.length} corners`; L.push('// Area: drawn polygon'); }
+    info += s ? ' · drag the white handles to adjust' : '';
+  } else if (A.mode === 'place') {
+    const s = A.sel;
+    if (s) { const id = (s.type === 'relation' ? 3600000000 : 2400000000) + s.id; L.push(`// Area: ${s.name} (${s.type} ${s.id})`, `area(id:${id})->.zone;`); sp = '(area.zone)'; zone = `in ${s.name}`; }
+    else if ((A.place || '').trim()) { const p = A.place.trim().replace(/[{}]/g, ''); W.push('No place picked from the results: the query uses overpass turbo geocoding, which only works in overpass turbo.'); L.push(`// Area: ${p} (found by overpass turbo)`, `{{geocodeArea:${p}}}->.zone;`); sp = '(area.zone)'; zone = `in ${p}`; }
+    else W.push('Search for a place and pick a result.');
+  } else if (A.mode === 'country') {
+    if (A.country) { L.push(`// Area: ${cname(A.country)}`, `area["ISO3166-1"="${esc(A.country)}"][admin_level=2]->.zone;`); sp = '(area.zone)'; zone = `in ${cname(A.country)}`; W.push('Large countries are slow. If the query times out, draw a smaller area.'); }
+    else W.push('Choose a country.');
+  }
+  else { zone = 'worldwide'; }
+  $('shapeinfo').textContent = A.mode === 'draw' ? info : '';
+  return {L, sp, zone};
+}
+
+function gen() {
+  const W = [], L = [];
+  const t = S.timeout || 120, csv = S.fmt === 'csv';
+  L.push(csv ? `[out:csv(::type,::id,name,::lat,::lon;true;";")][timeout:${t}];` : `[out:json][timeout:${t}];`);
+  const area = areaPart(W);
+  L.push(...area.L);
+  const sp = area.sp;
+  if (area.L.length) L.push('');
+  const inc = [];
+  S.features.forEach((f, i) => {
+    const cs = f.conds.filter(okCond);
+    if (!cs.length) { W.push(`Feature ${i + 1} (${f.name || 'unnamed'}) is skipped: it has no complete condition.`); return; }
+    if (cs.length < f.conds.length) W.push(`Feature ${i + 1}: ${f.conds.length - cs.length} incomplete condition(s) skipped.`);
+    const n = inc.length + 1, T = f.type, q = cs.map(cond);
+    const allNeg = f.method === 'OR' && cs.length > 1 ? cs.some(d => NEG.includes(d.op)) : cs.every(d => NEG.includes(d.op));
+    if (allNeg) W.push(`Feature ${i + 1}: Overpass needs at least one positive condition (equals, contains, exists…) in each search.`);
+    L.push(`// ${n} · ${f.name || 'Feature'}`);
+    if (f.method === 'OR' && q.length > 1) L.push('(', ...q.map(c => `  ${T}${c}${sp};`), `)->.f${n};`);
+    else L.push(`${T}${q.join('')}${sp}->.f${n};`);
+    inc.push({f, n, cs, i, d:Math.max(1, Math.round(num(f.dist) || S.dist))});
+  });
+  const near = [];
+  if (inc.length > 1) {
+    L.push('', '// Keep feature 1 only where the neighbours match');
+    inc.slice(1).forEach(o => {
+      if (o.f.rel === 'far') L.push(`(.f1; - nwr.f1(around.f${o.n}:${o.d}); )->.f1;`);
+      else { L.push(`nwr.f1(around.f${o.n}:${o.d})->.f1;`); near.push(o); }
+    });
+  }
+  L.push('');
+  const om = csv ? 'center' : S.out;
+  const lim = String(S.limit).trim() && +S.limit > 0 ? ' ' + Math.round(+S.limit) : '';
+  if (!inc.length) L.push('// Add at least one feature to build the query');
+  else if (S.nb && near.length && !csv) L.push('// Neighbours that were found', ...near.map(o => `nwr.f${o.n}(around.f1:${o.d})->.v${o.n};`), `(.f1; ${near.map(o => `.v${o.n};`).join(' ')});`, `out ${om}${lim};`);
+  else L.push(`.f1 out ${om}${lim};`);
+  cur = L.join('\n');
+
+  const desc = o => o.cs.map(d => `${d.k} ${OPTXT[d.op]}${needsV(d.op) ? ' ' + d.v : ''}`).join(o.f.method === 'OR' ? ' or ' : ' and ');
+  let s;
+  if (inc.length) {
+    const m = inc[0];
+    s = `Find <b>${H(m.f.name || 'features')}</b> (${H(desc(m))}) ${H(area.zone || 'with no area limit')}`;
+    const rest = inc.slice(1).map(o => `${o.f.rel === 'far' ? 'not within' : 'within'} ${fmtN(o.d)} m of <b>${H(o.f.name || 'feature')}</b>`);
+    if (rest.length) s += ', ' + rest.join(', and ');
+    s += '.';
+  } else s = 'Choose a search area and add at least one feature. The plan updates as you click.';
+  $('sum').innerHTML = s;
+  $('warn').hidden = !W.length; $('warn').innerHTML = W.map(H).join('<br>');
+  plan = {inc, zone:area.zone, W}; drawPlan();
+  $('fcount').textContent = S.features.length;
+  $('code').innerHTML = cur.split('\n').map((ln, i) => `<div class="cl"><span class="gn">${i + 1}</span><span class="ct">${hl(ln) || ' '}</span></div>`).join('');
+  setRunUrl(); save();
+}
+function setRunUrl() {
+  let u = 'https://overpass-turbo.eu/?Q=' + encodeURIComponent(cur);
+  const v = S.area.view;
+  const sel = S.area.sel;
+  if (S.area.mode === 'draw' && v) u += `&C=${v.lat};${v.lon};${v.z}`;
+  else if (S.area.mode === 'place' && sel && sel.bbox && sel.bbox.length === 4) {
+    const [s1, n1, w1, e1] = sel.bbox, span = Math.max(n1 - s1, (e1 - w1) * .6, 1e-4);
+    u += `&C=${((s1 + n1) / 2).toFixed(5)};${((w1 + e1) / 2).toFixed(5)};${Math.max(2, Math.min(17, Math.floor(Math.log2(180 / span))))}`;
+  }
+  runUrl = u + '&R';
+  document.querySelectorAll('[data-run]').forEach(a => { a.href = runUrl; });
+}
+/* ---------- search plan diagram ---------- */
+let plan = {inc:[], zone:'', W:[]};
+const SVGNS = 'http://www.w3.org/2000/svg';
+function drawPlan() {
+  const box = $('fig'), want = Math.max(0, plan.inc.length - 1) > 2 ? 340 : 230;
+  if (box.style.minHeight !== want + 'px') box.style.minHeight = want + 'px';
+  const W = box.clientWidth, Hh = box.clientHeight;
+  if (!W || !Hh) return;
+  const st = $('status'), inc = plan.inc;
+  st.className = 'tag ' + (!inc.length ? 'is-light' : plan.W.length ? 'is-warning is-light' : 'is-success is-light');
+  st.textContent = !inc.length ? 'Not ready' : plan.W.length ? 'Check the notes' : 'Ready to run';
+  const cut = (s, n) => (s = String(s || ''), s.length > n ? s.slice(0, n - 1) + '…' : s);
+  let o = '';
+  if (plan.zone) o += `<rect class="zone" x="8" y="8" width="${W - 16}" height="${Hh - 16}" rx="10"/><text class="zl" x="20" y="28">${H(cut(plan.zone.replace(/^(in|inside) (the )?/, ''), Math.floor((W - 40) / 7)))}</text>`;
+  if (!inc.length) {
+    o += `<text class="empty" x="${W / 2}" y="${Hh / 2 + 4}" text-anchor="middle">Add a feature to see the plan</text>`;
+  } else {
+    const nb = inc.slice(1), N = nb.length;
+    const cx = N === 1 ? W * .3 : W / 2, cy = Hh / 2 + (plan.zone ? 6 : 0);
+    const rx = N === 1 ? W * .4 : Math.max(60, Math.min(W / 2 - 75, 320)), ry = Math.max(36, Hh / 2 - (N > 2 ? 62 : 52));
+    const a0 = -Math.PI / 2 + (N % 2 ? 0 : Math.PI / N);
+    const ang = k => N === 1 ? 0 : N === 2 ? (k ? 0 : Math.PI) : a0 + 2 * Math.PI * k / N;
+    const node = (x, y, r, o2, big, up) => `${big ? `<circle class="ring" cx="${x}" cy="${y}" r="${r + 6}" style="stroke:${COLORS[o2.i % COLORS.length]};opacity:.35"/>` : ''}<circle cx="${x}" cy="${y}" r="${r}" style="fill:${COLORS[o2.i % COLORS.length]}"/><text class="nb" x="${x}" y="${y + 4.5}" text-anchor="middle">${o2.i + 1}</text><text class="nm" x="${x}" y="${up ? y - r - 8 : y + r + (big ? 22 : 16)}" text-anchor="middle">${H(cut(o2.f.name || 'Feature', Math.max(10, Math.floor(W / Math.max(2, N + 1) / 7))))}</text>`;
+    nb.forEach((o2, k) => {
+      const a = ang(k), x = cx + rx * Math.cos(a), y = cy + ry * Math.sin(a);
+      const far = o2.f.rel === 'far', mx = cx + (x - cx) * .5, my = cy + (y - cy) * .5;
+      o += `<line class="${far ? 'far' : 'near'}" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`;
+      const flat = Math.abs(y - cy) < 12, side = x >= cx ? 1 : -1;
+      o += `<text class="${far ? 'farl' : ''}" x="${flat ? mx : mx + side * 9}" y="${flat ? my - 8 : my + 4}" text-anchor="${flat ? 'middle' : side > 0 ? 'start' : 'end'}">${far ? '> ' : '≤ '}${fmtN(o2.d)} m</text>`;
+      o2._x = x; o2._y = y;
+    });
+    nb.forEach(o2 => { o += node(o2._x, o2._y, 15, o2, false, o2._y < cy - 20); });
+    o += node(cx, cy, 20, inc[0], true);
+    if (N) o += `<g transform="translate(20,${Hh - 22})"><line class="near" x1="0" y1="-4" x2="18" y2="-4"/><text x="24" y="0">within</text><line class="far" x1="78" y1="-4" x2="96" y2="-4"/><text class="farl" x="102" y="0">not within</text></g>`;
+  }
+  box.innerHTML = `<svg xmlns="${SVGNS}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Search plan diagram">${o}</svg>`;
+}
+const figRO = new ResizeObserver(drawPlan); figRO.observe($('fig'));
+
+function hl(q) {
+  const re = /(\/\/.*$)|("(?:\\.|[^"\\])*")|(\{\{[^}]*\}\})|(\.(?:f|v|zone)\d*\b)|\b(nwr|node|way|wr|relation|area|out|around|poly|if|is_number|number|t|center|geom|json|csv|timeout|id)\b|(-?\b\d+(?:\.\d+)?\b)/g;
+  let o = '', i = 0, m;
+  while ((m = re.exec(q))) {
+    o += H(q.slice(i, m.index));
+    const cls = m[1] ? 'cm-comment' : m[2] ? 'cm-string' : m[3] ? 'cm-atom' : m[4] ? 'cm-variable-2' : m[5] ? 'cm-keyword' : 'cm-number';
+    o += `<span class="${cls}">${H(m[0])}</span>`; i = re.lastIndex;
+  }
+  return o + H(q.slice(i));
+}
+
+/* ---------- top bar ---------- */
+let tt;
+function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => { t.hidden = true; }, 2600); }
+async function copyText(txt, ok) {
+  try { await navigator.clipboard.writeText(txt); toast(ok); }
+  catch (e) { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast(ok); } catch (e2) { toast('Copy failed. Select the text and copy it by hand.'); } ta.remove(); }
+}
+$('copy').addEventListener('click', () => copyText(cur, 'Query copied.'));
+$('copy2').addEventListener('click', () => copyText(cur, 'Query copied.'));
+const openQ = () => { $('qmodal').classList.add('is-active'); };
+const closeQ = () => { $('qmodal').classList.remove('is-active'); };
+$('export').addEventListener('click', openQ);
+$('showq').addEventListener('click', openQ);
+$('qmodal').addEventListener('click', e => { if (e.target.closest('[data-close]')) closeQ(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeQ(); });
+$('download').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([cur], {type:'text/plain'}));
+  a.download = 'query.overpassql'; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+});
+$('share').addEventListener('click', () => {
+  const link = location.href.split('#')[0] + '#s=' + btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  copyText(link, 'Link to this search copied.');
+});
+$('reset').addEventListener('click', () => {
+  S = blank(); if (pinLayer) pinLayer.clearLayers(); if (drawn) drawn.clearLayers(); if (placeLayer) placeLayer.clearLayers(); if (handler) handler.disable();
+  lastResults = []; $('results').hidden = true; $('jump').value = '';
+  if (hasL) map.setView([30, 10], 2);
+  history.replaceState(null, '', location.pathname + location.search);
+  renderArea(); renderFeats(); renderOpts(); gen(); toast('Everything cleared.');
+});
+
+renderPresets(); renderArea(); renderFeats(); renderOpts(); gen();
+})();
+</script>
+</body>
+</html>
