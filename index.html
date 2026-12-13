@@ -333,11 +333,11 @@ $('country').innerHTML = '<option value="">Choose a country…</option>' + ISO.m
 
 /* ---------- map ---------- */
 const hasL = typeof L !== 'undefined' && L.Draw;
-const EUROPE = [[37, -10], [62, 32]];
+const europe = () => map.setView([48.5, 8], map.getSize().x >= 700 ? 5 : 4);
 let mapShown = false;
 function frameMap() {
   const l = drawn && drawn.getLayers()[0];
-  if (l) map.fitBounds(l.getBounds(), {padding:[30, 30]}); else map.fitBounds(EUROPE);
+  if (l) map.fitBounds(l.getBounds(), {padding:[30, 30]}); else europe();
 }
 let map = null, drawn = null, placeLayer = null, pinLayer = null, handler = null;
 const SHAPE = {color:'#3e8ed0', weight:2, fillOpacity:.12};
@@ -810,7 +810,7 @@ $('share').addEventListener('click', () => {
 $('reset').addEventListener('click', () => {
   S = blank(); if (pinLayer) pinLayer.clearLayers(); if (drawn) drawn.clearLayers(); if (placeLayer) placeLayer.clearLayers(); if (handler) handler.disable();
   lastResults = []; $('results').hidden = true; $('jump').value = '';
-  if (hasL) map.fitBounds(EUROPE);
+  if (hasL) europe();
   history.replaceState(null, '', location.pathname + location.search);
   renderArea(); renderFeats(); renderOpts(); gen(); toast('Everything cleared.');
 });
