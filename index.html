@@ -77,6 +77,8 @@ body{background-color:var(--bulma-scheme-main-bis)}
 .pbox{background:var(--bulma-scheme-main-bis);border:1px solid var(--bulma-border);border-radius:var(--bulma-radius);padding:.75rem .75rem .25rem}
 .ptitle{font-weight:600;color:var(--bulma-text-strong);margin-bottom:.6rem;font-size:.93rem}
 #presets .button{background:var(--bulma-scheme-main)}
+.psub{flex:0 0 100%;margin:.35rem 0 .3rem;font-size:.86rem;font-weight:600;color:var(--bulma-text-weak)}
+.psub:first-child{margin-top:0}
 @container (min-width:500px){
   .picker{grid-template-columns:11.5rem minmax(0,1fr);align-items:start}
   .cats{flex-direction:column;flex-wrap:nowrap;gap:2px}
@@ -96,6 +98,7 @@ body{background-color:var(--bulma-scheme-main-bis)}
 .frow{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.5rem}
 .frow>.field{flex:1 1 11rem;margin:0}
 .frow>.field.dist{flex:0 1 9rem}
+.frow>.field.cnt{flex:0 1 5.5rem}
 .dist .field.has-addons{width:100%;margin:0}
 .dist .field.has-addons .control.is-expanded{flex:1 1 0}
 .dist .input{width:100%}
@@ -290,7 +293,7 @@ const COLORS = ['#8fb3cf','#e0a899','#a9c8a0','#e3c98f','#b9a9d4','#94c6c2','#d9
 const OPS = [['=','equals'],['!=','does not equal'],['~','contains'],['!~','does not contain'],['^','starts with'],['$','ends with'],['?','exists'],['!?','does not exist'],['re','matches regex'],['>=','≥ (number)'],['<=','≤ (number)'],['>','> (number)'],['<','< (number)']];
 const TYPES = [['nwr','Any element'],['node','Nodes (points)'],['way','Ways (lines, areas)'],['wr','Ways + relations (areas)'],['relation','Relations']];
 const MODES = [['draw','Draw on map','fa-draw-polygon'],['place','Place','fa-map-marker-alt'],['country','Country','fa-flag'],['world','Worldwide','fa-globe']];
-const VALS = {place:'city town village hamlet isolated_dwelling farm suburb borough quarter neighbourhood locality island islet square',boundary:'administrative postal_code protected_area national_park',admin_level:'2 3 4 5 6 7 8 9 10',capital:'yes 2 4 6',emergency:'defibrillator fire_hydrant phone siren ambulance_station',amenity:'parking fuel restaurant cafe fast_food bar pub pharmacy hospital clinic doctors school university courthouse townhall police fire_station post_office bank atm place_of_worship toilets fountain bench drinking_water marketplace library cinema theatre bus_station charging_station car_wash recycling grave_yard prison',shop:'supermarket convenience bakery butcher clothes hairdresser car car_repair hardware doityourself mall department_store florist optician mobile_phone tobacco kiosk',highway:'motorway trunk primary secondary tertiary residential service unclassified track path footway cycleway pedestrian bus_stop traffic_signals crossing stop street_lamp',building:'yes house apartments residential commercial industrial retail church school garage warehouse',railway:'rail station halt tram subway level_crossing platform abandoned',leisure:'park playground pitch stadium sports_centre swimming_pool garden marina golf_course',landuse:'residential industrial commercial retail farmland forest meadow cemetery military quarry construction railway',natural:'water wood tree beach cliff peak scrub grassland wetland coastline',man_made:'water_tower lighthouse mast tower chimney bridge pier silo antenna crane windmill',power:'tower pole line substation plant generator',historic:'monument memorial castle ruins archaeological_site wayside_cross',waterway:'river stream canal drain dam weir',tourism:'hotel museum viewpoint attraction camp_site information picnic_site',religion:'christian muslim jewish buddhist hindu',sport:'soccer tennis basketball baseball rugby_union swimming equestrian',bridge:'yes viaduct',tunnel:'yes',junction:'roundabout',aeroway:'aerodrome helipad runway',military:'barracks base airfield danger_area'};
+const VALS = {traffic_sign:'FR:B1 FR:AB4 FR:AB3a FR:B14[50] FR:B14[30] FR:B30 FR:B6d FR:C12 FR:EB10 FR:EB20 FR:A13b FR:B22a',place:'city town village hamlet isolated_dwelling farm suburb borough quarter neighbourhood locality island islet square',boundary:'administrative postal_code protected_area national_park',admin_level:'2 3 4 5 6 7 8 9 10',capital:'yes 2 4 6',emergency:'defibrillator fire_hydrant phone siren ambulance_station',amenity:'parking fuel restaurant cafe fast_food bar pub pharmacy hospital clinic doctors school university courthouse townhall police fire_station post_office bank atm place_of_worship toilets fountain bench drinking_water marketplace library cinema theatre bus_station charging_station car_wash recycling grave_yard prison',shop:'supermarket convenience bakery butcher clothes hairdresser car car_repair hardware doityourself mall department_store florist optician mobile_phone tobacco kiosk',highway:'motorway trunk primary secondary tertiary residential service unclassified track path footway cycleway pedestrian bus_stop traffic_signals crossing stop street_lamp',building:'yes house apartments residential commercial industrial retail church school garage warehouse',railway:'rail station halt tram subway level_crossing platform abandoned',leisure:'park playground pitch stadium sports_centre swimming_pool garden marina golf_course',landuse:'residential industrial commercial retail farmland forest meadow cemetery military quarry construction railway',natural:'water wood tree beach cliff peak scrub grassland wetland coastline',man_made:'water_tower lighthouse mast tower chimney bridge pier silo antenna crane windmill',power:'tower pole line substation plant generator',historic:'monument memorial castle ruins archaeological_site wayside_cross',waterway:'river stream canal drain dam weir',tourism:'hotel museum viewpoint attraction camp_site information picnic_site',religion:'christian muslim jewish buddhist hindu',sport:'soccer tennis basketball baseball rugby_union swimming equestrian',bridge:'yes viaduct',tunnel:'yes',junction:'roundabout',aeroway:'aerodrome helipad runway',military:'barracks base airfield danger_area'};
 const KEYS = Object.keys(VALS).concat(['population','postal_code','is_in','name','brand','operator','ref','building:levels','height','addr:city','addr:street','generator:source','tower:type','lanes','maxspeed','oneway','surface','office','craft','denomination','barrier','emergency','wikidata']);
 const P = (n,t,m,c) => [n,t,m,c];
 const PRESETS = [
@@ -298,6 +301,7 @@ const PRESETS = [
  ['Public services',[P('Courthouse','nwr','AND',[['amenity','=','courthouse']]),P('Town hall','nwr','AND',[['amenity','=','townhall']]),P('Police','nwr','AND',[['amenity','=','police']]),P('Fire station','nwr','AND',[['amenity','=','fire_station']]),P('Post office','nwr','AND',[['amenity','=','post_office']]),P('School','nwr','AND',[['amenity','=','school']]),P('University','nwr','AND',[['amenity','=','university']]),P('Hospital','nwr','AND',[['amenity','=','hospital']]),P('Church','nwr','AND',[['amenity','=','place_of_worship'],['religion','=','christian']]),P('Mosque','nwr','AND',[['amenity','=','place_of_worship'],['religion','=','muslim']]),P('Synagogue','nwr','AND',[['amenity','=','place_of_worship'],['religion','=','jewish']]),P('Cemetery','wr','OR',[['landuse','=','cemetery'],['amenity','=','grave_yard']]),P('Parking','nwr','AND',[['amenity','=','parking']]),P('Library','nwr','AND',[['amenity','=','library']]),P('Prison','nwr','AND',[['amenity','=','prison']]),P('Embassy or consulate','nwr','OR',[['office','=','diplomatic'],['amenity','=','embassy']]),P('Kindergarten','nwr','AND',[['amenity','=','kindergarten']]),P('Doctor or clinic','nwr','OR',[['amenity','=','doctors'],['amenity','=','clinic']]),P('Dentist','nwr','AND',[['amenity','=','dentist']]),P('Community centre','nwr','AND',[['amenity','=','community_centre']]),P('Marketplace','nwr','AND',[['amenity','=','marketplace']]),P('Public toilets','nwr','AND',[['amenity','=','toilets']]),P('Recycling point','nwr','AND',[['amenity','=','recycling']]),P('Defibrillator','node','AND',[['emergency','=','defibrillator']]),P('Fire hydrant','node','AND',[['emergency','=','fire_hydrant']])]],
  ['Places & areas',[P('City','nwr','AND',[['place','=','city']]),P('Town','nwr','AND',[['place','=','town']]),P('Village','nwr','AND',[['place','=','village']]),P('Hamlet','nwr','AND',[['place','=','hamlet']]),P('Isolated dwelling','nwr','AND',[['place','=','isolated_dwelling']]),P('Farm','nwr','AND',[['place','=','farm']]),P('Suburb or district','nwr','OR',[['place','=','suburb'],['place','=','borough'],['place','=','quarter']]),P('Neighbourhood','nwr','AND',[['place','=','neighbourhood']]),P('Named locality','nwr','AND',[['place','=','locality']]),P('Island','nwr','OR',[['place','=','island'],['place','=','islet']]),P('Capital city','nwr','AND',[['place','?',''],['capital','=','yes']]),P('Town, 10,000+ people','nwr','AND',[['place','?',''],['population','>=','10000']]),P('City, 100,000+ people','nwr','AND',[['place','?',''],['population','>=','100000']]),P('Municipality boundary','relation','AND',[['boundary','=','administrative'],['admin_level','=','8']]),P('County / department boundary','relation','AND',[['boundary','=','administrative'],['admin_level','=','6']]),P('Region / state boundary','relation','AND',[['boundary','=','administrative'],['admin_level','=','4']]),P('Postcode area','relation','AND',[['boundary','=','postal_code']])]],
  ['Transport',[P('Train station','nwr','AND',[['railway','=','station']]),P('Bus stop','node','AND',[['highway','=','bus_stop']]),P('Railway line','way','AND',[['railway','=','rail']]),P('Motorway','way','AND',[['highway','=','motorway']]),P('Primary road','way','AND',[['highway','=','primary']]),P('Residential road','way','AND',[['highway','=','residential']]),P('Roundabout','way','AND',[['junction','=','roundabout']]),P('Traffic lights','node','AND',[['highway','=','traffic_signals']]),P('Pedestrian crossing','node','AND',[['highway','=','crossing']]),P('Bridge','way','AND',[['bridge','?','']]),P('Tunnel','way','AND',[['tunnel','?','']]),P('Cycleway','way','AND',[['highway','=','cycleway']]),P('Level crossing','node','AND',[['railway','=','level_crossing']]),P('Airport','nwr','AND',[['aeroway','=','aerodrome']]),P('Helipad','nwr','AND',[['aeroway','=','helipad']]),P('Tram stop','node','AND',[['railway','=','tram_stop']]),P('Metro station','nwr','AND',[['station','=','subway']]),P('Ferry terminal','nwr','AND',[['amenity','=','ferry_terminal']]),P('Harbour or marina','nwr','OR',[['leisure','=','marina'],['harbour','=','yes']]),P('EV charging','nwr','AND',[['amenity','=','charging_station']]),P('Street lamp','node','AND',[['highway','=','street_lamp']]),P('Stop sign','node','AND',[['highway','=','stop']]),P('Speed camera','node','AND',[['highway','=','speed_camera']]),P('Gate or barrier','node','OR',[['barrier','=','gate'],['barrier','=','lift_gate']])]],
+ ['French road signs',[P('Any French sign','nwr','AND',[['traffic_sign','^','FR:']]),'Danger (A)',P('Dangerous bend (A1)','nwr','AND',[['traffic_sign','re','FR:(A1a|A1b|A1c|A1d)([^0-9a-z]|$)']]),P('Speed hump ahead (A2)','nwr','AND',[['traffic_sign','re','FR:(A2a|A2b)([^0-9a-z]|$)']]),P('Road narrows (A3)','nwr','AND',[['traffic_sign','re','FR:(A3|A3a|A3b)([^0-9a-z]|$)']]),P('Slippery road (A4)','nwr','AND',[['traffic_sign','re','FR:A4([^0-9a-z]|$)']]),P('Level crossing ahead (A7, A8)','nwr','AND',[['traffic_sign','re','FR:(A7|A8)([^0-9a-z]|$)']]),P('Children (A13a)','nwr','AND',[['traffic_sign','re','FR:A13a([^0-9a-z]|$)']]),P('Pedestrian crossing ahead (A13b)','nwr','AND',[['traffic_sign','re','FR:A13b([^0-9a-z]|$)']]),P('Other danger (A14)','nwr','AND',[['traffic_sign','re','FR:A14([^0-9a-z]|$)']]),P('Animals (A15)','nwr','AND',[['traffic_sign','re','FR:(A15a1|A15a2|A15a3|A15b|A15c)([^0-9a-z]|$)']]),P('Traffic lights ahead (A17)','nwr','AND',[['traffic_sign','re','FR:A17([^0-9a-z]|$)']]),P('Falling rocks (A19)','nwr','AND',[['traffic_sign','re','FR:A19([^0-9a-z]|$)']]),P('Cyclists (A21)','nwr','AND',[['traffic_sign','re','FR:A21([^0-9a-z]|$)']]),'Intersections and priority (AB)',P('Priority to the right (AB1)','nwr','AND',[['traffic_sign','re','FR:AB1([^0-9a-z]|$)']]),P('Give way (AB3a)','nwr','OR',[['traffic_sign','re','FR:AB3a([^0-9a-z]|$)'],['highway','=','give_way']]),P('Stop (AB4)','nwr','OR',[['traffic_sign','re','FR:AB4([^0-9a-z]|$)'],['highway','=','stop']]),P('Priority road (AB6)','nwr','AND',[['traffic_sign','re','FR:AB6([^0-9a-z]|$)']]),P('End of priority road (AB7)','nwr','AND',[['traffic_sign','re','FR:AB7([^0-9a-z]|$)']]),P('Roundabout ahead (AB25)','nwr','AND',[['traffic_sign','re','FR:AB25([^0-9a-z]|$)']]),'Prohibitions and obligations (B)',P('No entry (B1)','nwr','AND',[['traffic_sign','re','FR:B1([^0-9a-z]|$)']]),P('Road closed (B0)','nwr','AND',[['traffic_sign','re','FR:B0([^0-9a-z]|$)']]),P('No turn or U-turn (B2)','nwr','AND',[['traffic_sign','re','FR:(B2a|B2b|B2c)([^0-9a-z]|$)']]),P('No overtaking (B3)','nwr','AND',[['traffic_sign','re','FR:(B3|B3a)([^0-9a-z]|$)']]),P('No parking or stopping (B6)','nwr','AND',[['traffic_sign','re','FR:(B6a1|B6a2|B6a3|B6b3|B6d)([^0-9a-z]|$)']]),P('No motor vehicles (B7b)','nwr','AND',[['traffic_sign','re','FR:B7b([^0-9a-z]|$)']]),P('No goods vehicles (B8)','nwr','AND',[['traffic_sign','re','FR:B8([^0-9a-z]|$)']]),P('No pedestrians (B9a)','nwr','AND',[['traffic_sign','re','FR:B9a([^0-9a-z]|$)']]),P('No cycles (B9b)','nwr','AND',[['traffic_sign','re','FR:B9b([^0-9a-z]|$)']]),P('Height limit (B12)','nwr','AND',[['traffic_sign','re','FR:B12([^0-9a-z]|$)']]),P('Weight limit (B13)','nwr','AND',[['traffic_sign','re','FR:B13([^0-9a-z]|$)']]),P('Speed limit, any (B14)','nwr','AND',[['traffic_sign','re','FR:B14([^0-9a-z]|$)']]),P('Speed limit 30 (B14)','nwr','AND',[['traffic_sign','re','FR:B14\\[30\\]']]),P('Speed limit 50 (B14)','nwr','AND',[['traffic_sign','re','FR:B14\\[50\\]']]),P('Speed limit 70 (B14)','nwr','AND',[['traffic_sign','re','FR:B14\\[70\\]']]),P('Speed limit 80 (B14)','nwr','AND',[['traffic_sign','re','FR:B14\\[80\\]']]),P('Speed limit 90 (B14)','nwr','AND',[['traffic_sign','re','FR:B14\\[90\\]']]),P('Speed limit 110 (B14)','nwr','AND',[['traffic_sign','re','FR:B14\\[110\\]']]),P('Speed limit 130 (B14)','nwr','AND',[['traffic_sign','re','FR:B14\\[130\\]']]),P('Mandatory direction (B21)','nwr','AND',[['traffic_sign','re','FR:(B21-1|B21-2|B21a1|B21a2|B21b|B21c1|B21c2|B21d1|B21d2|B21e)([^0-9a-z]|$)']]),P('Mandatory cycle path (B22a)','nwr','AND',[['traffic_sign','re','FR:B22a([^0-9a-z]|$)']]),P('Bus lane (B27a)','nwr','AND',[['traffic_sign','re','FR:B27a([^0-9a-z]|$)']]),P('Zone 30 entry (B30)','nwr','AND',[['traffic_sign','re','FR:B30([^0-9a-z]|$)']]),P('Zone 30 exit (B51)','nwr','AND',[['traffic_sign','re','FR:B51([^0-9a-z]|$)']]),P('End of all prohibitions (B31)','nwr','AND',[['traffic_sign','re','FR:B31([^0-9a-z]|$)']]),P('Living street (B52)','nwr','AND',[['traffic_sign','re','FR:B52([^0-9a-z]|$)']]),P('Pedestrian zone (B54)','nwr','AND',[['traffic_sign','re','FR:B54([^0-9a-z]|$)']]),P('Low-emission zone (B57)','nwr','AND',[['traffic_sign','re','FR:B57([^0-9a-z]|$)']]),'Information (C)',P('Parking sign (C1)','nwr','AND',[['traffic_sign','re','FR:(C1a|C1b|C1c)([^0-9a-z]|$)']]),P('Bus stop sign (C6)','nwr','AND',[['traffic_sign','re','FR:C6([^0-9a-z]|$)']]),P('One-way street (C12)','nwr','AND',[['traffic_sign','re','FR:C12([^0-9a-z]|$)']]),P('Dead end (C13a)','nwr','AND',[['traffic_sign','re','FR:C13a([^0-9a-z]|$)']]),P('Pedestrian crossing sign (C20a)','nwr','AND',[['traffic_sign','re','FR:C20a([^0-9a-z]|$)']]),P('Contraflow cycling (C24a)','nwr','AND',[['traffic_sign','re','FR:C24a([^0-9a-z]|$)']]),P('Speed bump sign (C27)','nwr','AND',[['traffic_sign','re','FR:C27([^0-9a-z]|$)']]),P('Motorway start (C207)','nwr','AND',[['traffic_sign','re','FR:C207([^0-9a-z]|$)']]),'Town limits (EB)',P('Town entrance (EB10)','nwr','AND',[['traffic_sign','re','FR:EB10([^0-9a-z]|$)']]),P('Town exit (EB20)','nwr','AND',[['traffic_sign','re','FR:EB20([^0-9a-z]|$)']])]],
  ['Buildings & landmarks',[P('Building','wr','AND',[['building','?','']]),P('Building, 5+ floors','wr','AND',[['building','?',''],['building:levels','>=','5']]),P('Water tower','nwr','AND',[['man_made','=','water_tower']]),P('Lighthouse','nwr','AND',[['man_made','=','lighthouse']]),P('Wind turbine','node','AND',[['generator:source','=','wind']]),P('Power pylon','node','AND',[['power','=','tower']]),P('Mast or antenna','nwr','OR',[['man_made','=','mast'],['tower:type','=','communication']]),P('Chimney','nwr','AND',[['man_made','=','chimney']]),P('Stadium','nwr','AND',[['leisure','=','stadium']]),P('Football pitch','nwr','AND',[['leisure','=','pitch'],['sport','=','soccer']]),P('Swimming pool','nwr','AND',[['leisure','=','swimming_pool']]),P('Fountain','nwr','AND',[['amenity','=','fountain']]),P('Monument','nwr','OR',[['historic','=','monument'],['historic','=','memorial']]),P('Castle','nwr','AND',[['historic','=','castle']]),P('Military area','wr','AND',[['landuse','=','military']])]],
  ['Infrastructure',[P('Power substation','nwr','AND',[['power','=','substation']]),P('Power line','way','AND',[['power','=','line']]),P('Power plant','nwr','AND',[['power','=','plant']]),P('Solar farm','nwr','AND',[['plant:source','=','solar']]),P('Solar panel','nwr','AND',[['generator:source','=','solar']]),P('Dam','nwr','OR',[['waterway','=','dam'],['waterway','=','weir']]),P('Wastewater plant','nwr','AND',[['man_made','=','wastewater_plant']]),P('Storage tank or silo','nwr','OR',[['man_made','=','storage_tank'],['man_made','=','silo']]),P('Crane','nwr','AND',[['man_made','=','crane']]),P('Surveillance camera','node','AND',[['man_made','=','surveillance']]),P('Telecom tower','nwr','AND',[['tower:type','=','communication']]),P('Quarry','wr','AND',[['landuse','=','quarry']]),P('Construction site','wr','AND',[['landuse','=','construction']]),P('Railway yard','wr','AND',[['landuse','=','railway']])]],
  ['Tourism & leisure',[P('Hotel','nwr','AND',[['tourism','=','hotel']]),P('Camp site','nwr','AND',[['tourism','=','camp_site']]),P('Museum','nwr','AND',[['tourism','=','museum']]),P('Viewpoint','node','AND',[['tourism','=','viewpoint']]),P('Attraction','nwr','AND',[['tourism','=','attraction']]),P('Playground','nwr','AND',[['leisure','=','playground']]),P('Sports centre','nwr','AND',[['leisure','=','sports_centre']]),P('Tennis court','nwr','AND',[['leisure','=','pitch'],['sport','=','tennis']]),P('Golf course','wr','AND',[['leisure','=','golf_course']]),P('Cinema','nwr','AND',[['amenity','=','cinema']]),P('Theatre','nwr','AND',[['amenity','=','theatre']]),P('Picnic site','nwr','AND',[['tourism','=','picnic_site']]),P('Ruins','nwr','AND',[['historic','=','ruins']]),P('Wayside cross or shrine','node','OR',[['historic','=','wayside_cross'],['historic','=','wayside_shrine']])]],
@@ -536,16 +540,16 @@ $('place').addEventListener('input', () => { S.area.place = $('place').value; sa
 let cat = 0;
 function renderPresets() {
   const qq = $('pf').value.trim();
-  $('cats').innerHTML = PRESETS.map(([g, items], i) => `<button type="button" aria-pressed="${!qq && i === cat}" class="cat ${!qq && i === cat ? 'is-active' : ''}" data-cat="${i}"><span>${H(g)}</span><span class="cn">${items.length}</span></button>`).join('');
+  $('cats').innerHTML = PRESETS.map(([g, items], i) => `<button type="button" aria-pressed="${!qq && i === cat}" class="cat ${!qq && i === cat ? 'is-active' : ''}" data-cat="${i}"><span>${H(g)}</span><span class="cn">${items.filter(x => typeof x !== 'string').length}</span></button>`).join('');
   const q = $('pf').value.trim().toLowerCase();
   const pool = q ? PRESETS.flatMap(([, items], gi) => items.map((p, i) => [p, gi, i])) : PRESETS[cat][1].map((p, i) => [p, cat, i]);
-  const list = pool.filter(([p]) => !q || p[0].toLowerCase().includes(q) || p[3].some(c => (c[0] + ' ' + c[2]).toLowerCase().includes(q)));
+  const list = pool.filter(([p]) => typeof p === 'string' ? !q : !q || p[0].toLowerCase().includes(q) || p[3].some(c => (c[0] + ' ' + c[2]).toLowerCase().includes(q)));
   $('ptitle').textContent = qq ? `${list.length} preset${list.length === 1 ? '' : 's'} matching “${qq}”` : PRESETS[cat][0];
-  $('presets').innerHTML = list.length ? list.map(([p, g, i]) => `<button class="button is-rounded" data-g="${g}" data-i="${i}" title="${H(p[3].map(c => c[0] + (c[1] === '?' ? '' : '=' + c[2])).join(p[2] === 'OR' ? ' or ' : ' and '))}">${H(p[0])}</button>`).join('') : '<p class="help-line">No preset matches. Add a custom feature instead.</p>';
+  $('presets').innerHTML = list.length ? list.map(([p, g, i]) => typeof p === 'string' ? `<p class="psub">${H(p)}</p>` : `<button class="button is-rounded" data-g="${g}" data-i="${i}" title="${H(p[3].map(c => c[0] + (c[1] === '?' ? '' : '=' + c[2])).join(p[2] === 'OR' ? ' or ' : ' and '))}">${H(p[0])}</button>`).join('') : '<p class="help-line">No preset matches. Add a custom feature instead.</p>';
 }
 $('cats').addEventListener('click', e => { const a = e.target.closest('[data-cat]'); if (!a) return; e.preventDefault(); cat = +a.dataset.cat; $('pf').value = ''; renderPresets(); });
 $('pf').addEventListener('input', renderPresets);
-const mk = (name, type, method, conds) => ({name, type, method, rel:'near', dist:'', conds:conds.map(([k, op, v]) => ({k, op, v}))});
+const mk = (name, type, method, conds) => ({name, type, method, rel:'near', dist:'', min:'', conds:conds.map(([k, op, v]) => ({k, op, v}))});
 $('presets').addEventListener('click', e => {
   const b = e.target.closest('[data-g]'); if (!b) return;
   const p = PRESETS[b.dataset.g][1][b.dataset.i];
@@ -572,7 +576,8 @@ function renderFeats() {
       <div class="control x"><button class="button" data-act="delc" data-f="${i}" data-c="${j}" aria-label="Remove condition"><span class="icon"><i class="fas fa-times"></i></span></button></div></div>`).join('');
     const match = f.conds.length > 1 ? `<div class="match"><span>Match</span><div class="buttons has-addons are-small"><button class="button ${f.method === 'AND' ? 'is-link is-selected' : ''}" data-act="meth" data-v="AND" data-f="${i}">all conditions</button><button class="button ${f.method === 'OR' ? 'is-link is-selected' : ''}" data-act="meth" data-v="OR" data-f="${i}">any condition</button></div></div>` : '';
     const rel = i ? `<div class="field"><label class="label">Position</label><div class="select is-fullwidth"><select data-f="${i}" data-p="rel"><option value="near" ${f.rel === 'near' ? 'selected' : ''}>within</option><option value="far" ${f.rel === 'far' ? 'selected' : ''}>NOT within</option></select></div></div>
-      <div class="field dist"><label class="label">Distance</label><div class="field has-addons"><div class="control is-expanded"><input class="input" data-f="${i}" data-p="dist" value="${H(f.dist)}" inputmode="numeric" placeholder="${S.dist}" aria-label="Distance in metres"></div><div class="control"><span class="button is-static">m</span></div></div></div>` : '';
+      <div class="field dist"><label class="label">Distance</label><div class="field has-addons"><div class="control is-expanded"><input class="input" data-f="${i}" data-p="dist" value="${H(f.dist)}" inputmode="numeric" placeholder="${S.dist}" aria-label="Distance in metres"></div><div class="control"><span class="button is-static">m</span></div></div></div>
+      <div class="field cnt"><label class="label">At least</label><input class="input" data-f="${i}" data-p="min" value="${H(f.min || '')}" inputmode="numeric" placeholder="1" aria-label="Minimum number of these objects"></div>` : '';
     return `<article class="feat" style="--c:${c}">
       <div class="fhead"><span class="num">${i + 1}</span><div class="control"><input class="input" data-f="${i}" data-p="name" value="${H(f.name)}" aria-label="Feature name"></div>
       <div class="buttons has-addons are-small"><button class="button" data-act="up" data-f="${i}" ${i ? '' : 'disabled'} title="Move up" aria-label="Move up"><span class="icon"><i class="fas fa-arrow-up"></i></span></button><button class="button" data-act="dup" data-f="${i}" title="Duplicate" aria-label="Duplicate"><span class="icon"><i class="far fa-clone"></i></span></button><button class="button is-danger is-light" data-act="del" data-f="${i}" title="Remove" aria-label="Remove feature"><span class="icon"><i class="fas fa-trash"></i></span></button></div></div>
@@ -667,6 +672,26 @@ function areaPart(W) {
   return {L, sp, zone};
 }
 
+const TYPESET = {nwr:['node', 'way', 'relation'], node:['node'], way:['way'], wr:['way', 'relation'], relation:['relation']};
+function nameTxt(g, name) {
+  // plural for "at least 2 …" (names are free text, so only the regular cases)
+  if (g.min < 2 || !/[a-z]$/i.test(name) || /s$/i.test(name)) return name;
+  return /[^aeiou]y$/i.test(name) ? name.slice(0, -1) + 'ies' : name + 's';
+}
+function qtyTxt(g, other) {
+  const far = g.rel === 'far', name = g.o.f.name || 'feature';
+  if (g.min > 1) return (far ? 'fewer than ' : 'at least ') + g.min + ' ' + other;
+  if (far) return 'any ' + other;
+  if (other) return 'another ';
+  return /^[aeiou]/i.test(name) ? 'an ' : 'a ';
+}
+function disjoint(a, b) {
+  // true only when no OSM object can match both searches
+  if (!TYPESET[a.T].some(t => TYPESET[b.T].includes(t))) return true;
+  const eq = o => (o.cs.length === 1 || o.f.method !== 'OR') ? o.cs.filter(d => d.op === '=') : [];
+  const ea = eq(a), eb = eq(b);
+  return ea.some(x => eb.some(y => x.k.trim() === y.k.trim() && x.v.trim() !== y.v.trim()));
+}
 function gen() {
   const W = [], L = [];
   const t = S.timeout || 120, csv = S.fmt === 'csv';
@@ -681,26 +706,56 @@ function gen() {
     if (!cs.length) { W.push(`Feature ${i + 1} (${f.name || 'unnamed'}) is skipped: it has no complete condition.`); return; }
     if (cs.length < f.conds.length) W.push(`Feature ${i + 1}: ${f.conds.length - cs.length} incomplete condition(s) skipped.`);
     const n = inc.length + 1, T = f.type, q = cs.map(cond);
+    const key = JSON.stringify([T, cs.length > 1 ? f.method : 'AND', cs.map(d => [d.k.trim(), d.op, needsV(d.op) ? d.v.trim() : ''])]);
+    const same = inc.find(o => o.key === key);
     const allNeg = f.method === 'OR' && cs.length > 1 ? cs.some(d => NEG.includes(d.op)) : cs.every(d => NEG.includes(d.op));
     if (allNeg) W.push(`Feature ${i + 1}: Overpass needs at least one positive condition (equals, contains, exists…) in each search.`);
     L.push(`// ${n} · ${f.name || 'Feature'}`);
-    if (f.method === 'OR' && q.length > 1) L.push('(', ...q.map(c => `  ${T}${c}${sp};`), `)->.f${n};`);
+    if (same) L.push(`(.f${same.n};)->.f${n};   // same search as feature ${same.i + 1}`);
+    else if (f.method === 'OR' && q.length > 1) L.push('(', ...q.map(c => `  ${T}${c}${sp};`), `)->.f${n};`);
     else L.push(`${T}${q.join('')}${sp}->.f${n};`);
-    inc.push({f, n, cs, i, d:Math.max(1, Math.round(num(f.dist) || S.dist))});
+    inc.push({f, n, cs, i, key, T, d:Math.max(1, Math.round(num(f.dist) || S.dist)), min:Math.max(1, Math.round(num(f.min) || 1))});
   });
-  const near = [];
-  if (inc.length > 1) {
+  // identical neighbours (same search, position and distance) are merged and their counts added
+  const groups = [];
+  inc.slice(1).forEach(o => {
+    const rel = o.f.rel === 'far' ? 'far' : 'near';
+    const g = groups.find(x => x.key === o.key && x.rel === rel && x.d === o.d);
+    if (g) { g.min += o.min; g.members.push(o); }
+    else groups.push({key:o.key, rel, d:o.d, min:o.min, n:o.n, o, members:[o]});
+  });
+  const near = groups.filter(g => g.rel === 'near');
+  const main = inc[0];
+  let slow = false;
+  if (groups.length) {
     L.push('', '// Keep feature 1 only where the neighbours match');
-    inc.slice(1).forEach(o => {
-      if (o.f.rel === 'far') L.push(`(.f1; - nwr.f1(around.f${o.n}:${o.d}); )->.f1;`);
-      else { L.push(`nwr.f1(around.f${o.n}:${o.d})->.f1;`); near.push(o); }
+    groups.forEach(g => {
+      const N = g.n, d = g.d, far = g.rel === 'far', other = g.key === main.key ? 'other ' : '';
+      const what = `${far ? 'not within' : 'within'} ${d} m of ${qtyTxt(g, other)}${nameTxt(g, g.o.f.name || 'feature ' + (g.o.i + 1))}`;
+      L.push(`// ${what}`);
+      if (g.min === 1 && disjoint(main, g.o)) {
+        // the two searches can never return the same object: fast path
+        if (far) L.push(`(.f1; - nwr.f1(around.f${N}:${d}); )->.f1;`);
+        else L.push(`nwr.f1(around.f${N}:${d})->.f1;`);
+      } else if (g.min === 1) {
+        // objects found by both searches must not count themselves
+        slow = true;
+        L.push(`nwr.f1.f${N}->.both;`, `(.f1; - .both;)->.rest;`);
+        L.push(far ? `(.rest; - nwr.rest(around.f${N}:${d}); )->.k${N};` : `nwr.rest(around.f${N}:${d})->.k${N};`);
+        L.push(`foreach.both->.e(`, `  nwr.f${N}(around.e:${d})->.n;`, `  (.n; - .e;)->.n;`, `  if (n.count(nwr) ${far ? '== 0' : '>= 1'}) { (.k${N}; .e;)->.k${N}; }`, `);`, `(.k${N};)->.f1;`);
+      } else {
+        // count the neighbours of each object, without the object itself
+        slow = true;
+        L.push(`(.f1; - .f1;)->.k${N};`, `foreach.f1->.e(`, `  nwr.f${N}(around.e:${d})->.n;`, `  (.n; - .e;)->.n;`, `  if (n.count(nwr) ${far ? '<' : '>='} ${g.min}) { (.k${N}; .e;)->.k${N}; }`, `);`, `(.k${N};)->.f1;`);
+      }
     });
   }
+  if (slow && (S.area.mode === 'country' || S.area.mode === 'world')) W.push('Some neighbours are counted object by object, which is slow on a whole country. If the query times out, use a smaller area.');
   L.push('');
   const om = csv ? 'center' : S.out;
   const lim = String(S.limit).trim() && +S.limit > 0 ? ' ' + Math.round(+S.limit) : '';
   if (!inc.length) L.push('// Add at least one feature to build the query');
-  else if (S.nb && near.length && !csv) L.push('// Neighbours that were found', ...near.map(o => `nwr.f${o.n}(around.f1:${o.d})->.v${o.n};`), `(.f1; ${near.map(o => `.v${o.n};`).join(' ')});`, `out ${om}${lim};`);
+  else if (S.nb && near.length && !csv) L.push('// Neighbours that were found', ...near.map(g => `nwr.f${g.n}(around.f1:${g.d})->.v${g.n};`), `(.f1; ${near.map(g => `.v${g.n};`).join(' ')});`, `out ${om}${lim};`);
   else L.push(`.f1 out ${om}${lim};`);
   cur = L.join('\n');
 
@@ -709,13 +764,16 @@ function gen() {
   if (inc.length) {
     const m = inc[0];
     s = `Find <b>${H(m.f.name || 'features')}</b> (${H(desc(m))}) ${H(area.zone || 'with no area limit')}`;
-    const rest = inc.slice(1).map(o => `${o.f.rel === 'far' ? 'not within' : 'within'} ${fmtN(o.d)} m of <b>${H(o.f.name || 'feature')}</b>`);
+    const rest = groups.map(g => {
+      const far = g.rel === 'far', other = g.key === m.key ? 'other ' : '';
+      return `${far ? 'not within' : 'within'} ${fmtN(g.d)} m of ${H(qtyTxt(g, other))}<b>${H(nameTxt(g, g.o.f.name || 'feature'))}</b>`;
+    });
     if (rest.length) s += ', ' + rest.join(', and ');
     s += '.';
   } else s = 'Choose a search area and add at least one feature. The plan updates as you click.';
   $('sum').innerHTML = s;
   $('warn').hidden = !W.length; $('warn').innerHTML = W.map(H).join('<br>');
-  plan = {inc, zone:area.zone, W}; drawPlan();
+  plan = {inc, groups, zone:area.zone, W}; drawPlan();
   $('fcount').textContent = S.features.length;
   $('code').innerHTML = cur.split('\n').map((ln, i) => `<div class="cl"><span class="gn">${i + 1}</span><span class="ct">${hl(ln) || ' '}</span></div>`).join('');
   setRunUrl(); save();
@@ -733,10 +791,10 @@ function setRunUrl() {
   document.querySelectorAll('[data-run]').forEach(a => { a.href = runUrl; });
 }
 /* ---------- search plan diagram ---------- */
-let plan = {inc:[], zone:'', W:[]};
+let plan = {inc:[], groups:[], zone:'', W:[]};
 const SVGNS = 'http://www.w3.org/2000/svg';
 function drawPlan() {
-  const box = $('fig'), want = Math.max(0, plan.inc.length - 1) > 2 ? 340 : 230;
+  const box = $('fig'), want = plan.groups.length > 2 ? 340 : 230;
   if (box.style.minHeight !== want + 'px') box.style.minHeight = want + 'px';
   const W = box.clientWidth, Hh = box.clientHeight;
   if (!W || !Hh) return;
@@ -749,15 +807,15 @@ function drawPlan() {
   if (!inc.length) {
     o += `<text class="empty" x="${W / 2}" y="${Hh / 2 + 4}" text-anchor="middle">Add a feature to see the plan</text>`;
   } else {
-    const nb = inc.slice(1), N = nb.length;
+    const nb = plan.groups.map(g => Object.assign({}, g.o, {rel:g.rel, d:g.d, min:g.min, other:g.key === inc[0].key})), N = nb.length;
     const cx = N === 1 ? W * .3 : W / 2, cy = Hh / 2 + (plan.zone ? 6 : 0);
     const rx = N === 1 ? W * .4 : Math.max(60, Math.min(W / 2 - 75, 320)), ry = Math.max(36, Hh / 2 - (N > 2 ? 62 : 52));
     const a0 = -Math.PI / 2 + (N % 2 ? 0 : Math.PI / N);
     const ang = k => N === 1 ? 0 : N === 2 ? (k ? 0 : Math.PI) : a0 + 2 * Math.PI * k / N;
-    const node = (x, y, r, o2, big, up) => `${big ? `<circle class="ring" cx="${x}" cy="${y}" r="${r + 6}" style="stroke:${COLORS[o2.i % COLORS.length]};opacity:.35"/>` : ''}<circle cx="${x}" cy="${y}" r="${r}" style="fill:${COLORS[o2.i % COLORS.length]}"/><text class="nb" x="${x}" y="${y + 4.5}" text-anchor="middle">${o2.i + 1}</text><text class="nm" x="${x}" y="${up ? y - r - 8 : y + r + (big ? 22 : 16)}" text-anchor="middle">${H(cut(o2.f.name || 'Feature', Math.max(10, Math.floor(W / Math.max(2, N + 1) / 7))))}</text>`;
+    const node = (x, y, r, o2, big, up) => `${big ? `<circle class="ring" cx="${x}" cy="${y}" r="${r + 6}" style="stroke:${COLORS[o2.i % COLORS.length]};opacity:.35"/>` : ''}<circle cx="${x}" cy="${y}" r="${r}" style="fill:${COLORS[o2.i % COLORS.length]}"/><text class="nb" x="${x}" y="${y + 4.5}" text-anchor="middle">${o2.i + 1}</text><text class="nm" x="${x}" y="${up ? y - r - 8 : y + r + (big ? 22 : 16)}" text-anchor="middle">${o2.min > 1 ? o2.min + ' ' : ''}${o2.other ? 'other ' : ''}${H(cut(nameTxt(o2, o2.f.name || 'Feature'), Math.max(10, Math.floor(W / Math.max(2, N + 1) / 7))))}</text>`;
     nb.forEach((o2, k) => {
       const a = ang(k), x = cx + rx * Math.cos(a), y = cy + ry * Math.sin(a);
-      const far = o2.f.rel === 'far', mx = cx + (x - cx) * .5, my = cy + (y - cy) * .5;
+      const far = o2.rel === 'far', mx = cx + (x - cx) * .5, my = cy + (y - cy) * .5;
       o += `<line class="${far ? 'far' : 'near'}" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`;
       const flat = Math.abs(y - cy) < 12, side = x >= cx ? 1 : -1;
       o += `<text class="${far ? 'farl' : ''}" x="${flat ? mx : mx + side * 9}" y="${flat ? my - 8 : my + 4}" text-anchor="${flat ? 'middle' : side > 0 ? 'start' : 'end'}">${far ? '> ' : '≤ '}${fmtN(o2.d)} m</text>`;
